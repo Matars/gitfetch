@@ -114,6 +114,14 @@ def sample_data() -> list:
         "languages": {"Python": 50.0, "TypeScript": 25.0, "Go": 12.5,
                       "Rust": 6.25, "C": 4.0, "Lua": 2.25},
         "contribution_graph": weeks,
+        "active_repos": [
+            {"name": f"octocat/{name}", "open_issues": issues,
+             "ready_prs": ready, "draft_prs": draft}
+            for name, issues, ready, draft in (
+                ("hello-world", 12, 3, 1), ("spoon-knife", 1737, 118, 78),
+                ("dotfiles", 0, 0, 0), ("linguist", 48, 9, 2),
+                ("octokit", 5, 0, 1), ("website", 0, 1, 0))],
+        # For versions up to 1.4.1
         "pull_requests": {
             "awaiting_review": group(1, "Update the docs"),
             "open": group(12, "Add dark mode", "Fix the flaky login test",

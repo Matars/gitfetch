@@ -7,14 +7,12 @@
     ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ 
     ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ 
 
-    PULL REQUESTS
-    ─────────────
-    Awaiting Review:  0
-      • None
-    Your Open PRs:    12
-      • Short (octocat/hello-w…)
-      • A much longer title tha… (octocat/hello-w…)
-      • 修复一个非常长的中文标… (octocat/hello-w…)
-    Mentions:         1
-      • Ping (octocat/hello-w…)
+    ACTIVE REPOS
+    ────────────
+                                        Issues  Ready PRs  Draft PRs
+    octocat/hello-world                  1,737        118         78
+    octocat/a-repository-with-a-very-…       0          2          0
+    octocat/no-access                        3          ?          ?
+    octocat/quiet                            0          0          0
+    猫/猫                                   12          0          1
 

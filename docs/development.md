@@ -77,7 +77,7 @@ gitfetch/
 │   ├── display.py        # Arranging the sections to fit the window
 │   ├── live.py           # Live mode
 │   ├── graph.py          # Contribution graph
-│   ├── sections.py       # Account, languages, PRs, issues, achievements
+│   ├── sections.py       # Account, languages, active repos, achievements
 │   ├── timeline.py       # Git history for --graph-timeline
 │   ├── simulation.py     # Graphs for --text and --shape
 │   ├── terminal.py       # Colors and text width

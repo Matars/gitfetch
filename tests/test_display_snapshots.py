@@ -26,12 +26,9 @@ USER = {
 }
 
 
-def _group(count, *titles):
-    return {
-        "total_count": count,
-        "items": [{"title": t, "repo": "octocat/hello-world",
-                   "url": "", "number": i} for i, t in enumerate(titles)],
-    }
+def _repo(name, issues, ready, draft):
+    return {"name": name, "open_issues": issues, "ready_prs": ready,
+            "draft_prs": draft}
 
 
 def _stats(weeks):
@@ -42,17 +39,14 @@ def _stats(weeks):
         "languages": {"Python": 50.0, "Jupyter Notebook": 25.0, "Go": 12.5,
                       "Rust": 6.25, "C": 4.0, "Lua": 2.25},
         "contribution_graph": weeks,
-        "pull_requests": {
-            "awaiting_review": _group(0),
-            "open": _group(12, "Short", "A much longer title that is cut off",
-                           "修复一个非常长的中文标题需要截断", "Fourth, hidden"),
-            "mentions": _group(1, "Ping"),
-        },
-        "issues": {
-            "assigned": _group(97, "One", "Two", "Three"),
-            "created": _group(0),
-            "mentions": _group(0),
-        },
+        "active_repos": [
+            _repo("octocat/hello-world", 1737, 118, 78),
+            _repo("octocat/a-repository-with-a-very-long-name-that-goes-on",
+                  0, 2, 0),
+            _repo("octocat/no-access", 3, None, None),
+            _repo("octocat/quiet", 0, 0, 0),
+            _repo("猫/猫", 12, 0, 1),
+        ],
     }
 
 
@@ -80,10 +74,12 @@ CASES = {
         (160, 50),
         {"show_grid": False, "show_pr": False, "show_issues": False}),
     "no_grid_compact": ((110, 14), {"show_grid": False}),
-    "only_graph_and_prs": (
+    "only_graph_and_repos": (
         (160, 50),
         {"show_account": False, "show_languages": False,
-         "show_achievements": False, "show_issues": False}),
+         "show_achievements": False}),
+    "repos_without_issues": ((100, 40), {"show_issues": False}),
+    "repos_without_prs": ((100, 40), {"show_pr": False}),
     "custom_size_and_box": (
         (160, 50),
         {"custom_width": 60, "custom_height": 4, "custom_box": "#",

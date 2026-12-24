@@ -1,13 +1,7 @@
-    Octo Cat 猫 - 2,694 contributions this year
-    ──────────────────────────────────────────
-    Bio:         Building things with  tentacles
-    Company:     @github
-    Website:     https://example.com
-    Stars:       444 ⭐
-
-    ACHIEVEMENTS                 PULL REQUESTS          ISSUES
-    ────────────                 ─────────────          ──────
-    🔥 Current Streak  7 days    Awaiting Review:  0    Assigned:        97
-    ⭐ Best Streak     10 days   Your Open PRs:    12   Created (open):  0
-    🏆 Contributions   1k+       Mentions:         1    Mentions:        0
+    Octo Cat 猫 - 2,694 contributions this year    ACHIEVEMENTS
+    ──────────────────────────────────────────     ────────────
+    Bio:         Building things with  tentacles   🔥 Current Streak  7 days
+    Company:     @github                           ⭐ Best Streak     10 days
+    Website:     https://example.com               🏆 Contributions   1k+
+    Stars:       444 ⭐                            
 

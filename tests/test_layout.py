@@ -9,8 +9,7 @@ from test_display_snapshots import USER, WEEKS, _stats
 TITLES = {
     'account': 'contributions this year',
     'achievements': 'ACHIEVEMENTS',
-    'pull_requests': 'PULL REQUESTS',
-    'issues': 'ISSUES',
+    'active_repos': 'ACTIVE REPOS',
     'languages': 'TOP LANGUAGES',
 }
 
