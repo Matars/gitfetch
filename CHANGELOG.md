@@ -11,6 +11,7 @@
 - GitLab no longer shows an "Unknown" language, and Gitea languages are shown as percentages
 - GitLab and Gitea statistics include all repositories instead of only the first page
 - The same username on two providers no longer shares one cache entry
+- Custom text colors work instead of printing their hex code, and may be followed by a comment
 - The `show_date` config option works
 
 ### Changed

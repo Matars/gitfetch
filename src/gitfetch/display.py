@@ -10,27 +10,9 @@ import unicodedata
 from datetime import datetime
 from .config import ConfigManager
 from .stats import calculate_streaks
+from .terminal import hex_to_ansi
 from .text_patterns import CHAR_PATTERNS
 import subprocess
-import webcolors
-
-def hex_to_ansi(hex_color: str, background: bool = False) -> str:
-    """Convert hex color to ANSI escape code."""
-    if not hex_color.startswith('#'):
-        return hex_color  # Already ANSI or invalid
-    hex_color = hex_color.lstrip('#')
-    if len(hex_color) != 6:
-        return hex_color
-    try:
-        r = int(hex_color[0:2], 16)
-        g = int(hex_color[2:4], 16)
-        b = int(hex_color[4:6], 16)
-        if background:
-            return f'\033[48;2;{r};{g};{b}m'
-        else:
-            return f'\033[38;2;{r};{g};{b}m'
-    except ValueError:
-        return hex_color
 
 
 class DisplayFormatter:
@@ -1255,8 +1237,6 @@ class DisplayFormatter:
 
         color_code = colors.get(color.lower())
         reset = colors['reset']
-        if not color_code and color_code in webcolors.names():
-            color_code = hex_to_ansi(webcolors.name_to_hex(color_code))
 
         if not self.enable_color or not color_code:
             return text

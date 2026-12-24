@@ -40,3 +40,24 @@ def test_show_date_from_config(config, value, expected):
 
     assert DisplayFormatter(config).show_date is expected
     assert DisplayFormatter(config, show_date=False).show_date is False
+
+
+@pytest.mark.parametrize("value, expected", [
+    ("#123456", "\033[38;2;18;52;86m"),
+    ("#123456   # a comment", "\033[38;2;18;52;86m"),
+    ("tomato", "\033[38;2;255;99;71m"),
+    ("#ff5555", "\033[91m"),  # the default red, in any case
+    ("not-a-color", "\033[38;2;118;215;161m"),  # falls back to the default
+])
+def test_custom_text_color(config, value, expected):
+    config.config["COLORS"]["header"] = value
+    formatter = DisplayFormatter(config)
+    formatter.enable_color = True
+
+    assert formatter._colorize("Hi", "header") == f"{expected}Hi\033[0m"
+
+
+def test_custom_graph_color_with_comment(config):
+    config.config["COLORS"]["2"] = "#40c463   # Level 2"
+
+    assert config.get_colors()["2"] == "#40c463"
