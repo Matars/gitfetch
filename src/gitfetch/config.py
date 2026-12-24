@@ -9,6 +9,51 @@ from typing import Optional
 import webcolors
 
 from .providers import ProviderConfig, PROVIDER_ENV_VARS, PROVIDER_DEFAULT_URLS
+from .terminal import hex_to_ansi
+
+DEFAULT_COLORS = {
+    'reset': '#000000',
+    'bold': '#FFFFFF',
+    'dim': '#888888',
+    'red': '#FF5555',
+    'green': '#50FA7B',
+    'yellow': '#F1FA8C',
+    'blue': '#BD93F9',
+    'magenta': '#FF79C6',
+    'cyan': '#8BE9FD',
+    'white': '#F8F8F2',
+    'orange': '#FFB86C',
+    'accent': '#FFFFFF',
+    'header': '#76D7A1',
+    'muted': '#44475A',
+    # Contribution intensity levels (GitHub-like defaults)
+    '0': '#ebedf0',  # no contributions / very light gray
+    '1': '#9be9a8',  # light
+    '2': '#40c463',  # medium
+    '3': '#30a14e',  # darker
+    '4': '#216e39'   # darkest
+}
+
+
+def _parse_color(value: str) -> Optional[str]:
+    """
+    Turn a color from the config into a hex code.
+
+    Accepts hex codes and CSS names, optionally followed by a comment.
+
+    Returns:
+        Hex code, or None if the color is not valid
+    """
+    words = value.split()
+    if not words:
+        return None
+    try:
+        if words[0].startswith('#'):
+            return webcolors.normalize_hex(words[0])
+        return webcolors.name_to_hex(words[0])
+    except ValueError:
+        return None
+
 
 class ConfigManager:
     """Manages gitfetch configuration."""
@@ -26,31 +71,20 @@ class ConfigManager:
         """Ensure configuration directory exists."""
         self.CONFIG_DIR.mkdir(parents=True, exist_ok=True)
 
+    def _restrict_permissions(self) -> None:
+        """Make the config private, since it can contain access tokens."""
+        if os.name != 'posix':
+            return
+        try:
+            if self.CONFIG_FILE.stat().st_mode & 0o077:
+                self.CONFIG_FILE.chmod(0o600)
+        except OSError:
+            pass  # e.g. a read-only config managed by Nix
+
     def _load_config(self) -> None:
         """Load configuration from file."""
-        default_colors = {
-            'reset': '#000000',
-            'bold': '#FFFFFF',
-            'dim': '#888888',
-            'red': '#FF5555',
-            'green': '#50FA7B',
-            'yellow': '#F1FA8C',
-            'blue': '#BD93F9',
-            'magenta': '#FF79C6',
-            'cyan': '#8BE9FD',
-            'white': '#F8F8F2',
-            'orange': '#FFB86C',
-            'accent': '#FFFFFF',
-            'header': '#76D7A1',
-            'muted': '#44475A',
-            # Contribution intensity levels (GitHub-like defaults)
-            '0': '#ebedf0',  # no contributions / very light gray
-            '1': '#9be9a8',  # light
-            '2': '#40c463',  # medium
-            '3': '#30a14e',  # darker
-            '4': '#216e39'   # darkest
-        }
         if self.CONFIG_FILE.exists():
+            self._restrict_permissions()
             self.config.read(self.CONFIG_FILE)
             # Migrate old cache_expiry_hours to cache_expiry_minutes
             if self.config.has_option('DEFAULT', 'cache_expiry_hours'):
@@ -66,14 +100,14 @@ class ConfigManager:
             if "COLORS" in self.config._sections:
                 # Filter out non-color keys that might have been corrupted
                 colors_data = self.config._sections['COLORS']
-                valid_color_keys = set(default_colors.keys())
+                valid_color_keys = set(DEFAULT_COLORS.keys())
                 filtered_colors = {k: v for k, v in colors_data.items()
                                    if k in valid_color_keys}
                 self.config._sections['COLORS'] = {
-                    **default_colors, **filtered_colors}
+                    **DEFAULT_COLORS, **filtered_colors}
             else:
                 self.config.add_section('COLORS')
-                for key, value in default_colors.items():
+                for key, value in DEFAULT_COLORS.items():
                     self.config.set('COLORS', key, value)
         else:
             # Create default config
@@ -83,7 +117,7 @@ class ConfigManager:
                 'token': '',
             }
             self.config.add_section('COLORS')
-            for key, value in default_colors.items():
+            for key, value in DEFAULT_COLORS.items():
                 self.config.set('COLORS', key, value)
         # No longer decode ANSI escapes; store as hex
 
@@ -104,13 +138,11 @@ class ConfigManager:
         Returns:
             dict: color name to hex code
         """
-        parsed = {}
-        for k,v in self.config._sections["COLORS"].items():
-            if not v.startswith("#") and v in webcolors.names():
-                parsed[k] = webcolors.name_to_hex(v)
-            else:
-                parsed[k] = v
-        return parsed
+        return {
+            key: _parse_color(value) or DEFAULT_COLORS[key]
+            for key, value in self.config._sections["COLORS"].items()
+            if key in DEFAULT_COLORS
+        }
 
     def get_ansi_colors(self) -> dict:
         """
@@ -119,8 +151,8 @@ class ConfigManager:
         Returns:
             dict: color name to ANSI code
         """
-        # Map hex codes to ANSI codes (basic mapping for demonstration)
-        hex_to_ansi = {
+        # The default palette uses the terminal's own colors where it can
+        terminal_codes = {
             '#000000': '\033[0m',
             '#FFFFFF': '\033[1m',
             '#888888': '\033[2m',
@@ -131,17 +163,11 @@ class ConfigManager:
             '#FF79C6': '\033[95m',
             '#8BE9FD': '\033[96m',
             '#F8F8F2': '\033[97m',
-            '#FFB86C': '\033[38;2;255;184;108m',
-            '#76D7A1': '\033[38;2;118;215;161m',
-            '#44475A': '\033[38;2;68;71;90m',
-            '#282A36': '\033[48;5;238m',
-            '#6272A4': '\033[38;2;98;114;164m',
         }
-        colors = self.get_colors()
-        ansi_colors = {}
-        for key, value in colors.items():
-            ansi_colors[key] = hex_to_ansi.get(value, value)
-        return ansi_colors
+        return {
+            key: terminal_codes.get(value.upper()) or hex_to_ansi(value)
+            for key, value in self.get_colors().items()
+        }
 
     def set_default_username(self, username: str) -> None:
         """
@@ -236,6 +262,16 @@ class ConfigManager:
         if 'DEFAULT' not in self.config:
             self.config['DEFAULT'] = {}
         self.config['DEFAULT']['provider_url'] = url
+
+    def get_show_date(self) -> bool:
+        """
+        Check whether month labels are shown above the graph.
+
+        Returns:
+            False if show_date is turned off in the config, True otherwise
+        """
+        value = self.config.get('DEFAULT', 'show_date', fallback='true')
+        return value.strip().lower() not in {'false', 'no', 'off', '0'}
 
     def get_custom_box(self) -> Optional[str]:
         """
@@ -344,12 +380,14 @@ class ConfigManager:
 
     def save(self) -> None:
         """Save configuration to file."""
-        import os
         self._ensure_config_dir()
         # Remove the file if it exists to ensure clean write
         if self.CONFIG_FILE.exists():
             os.remove(self.CONFIG_FILE)
-        with open(self.CONFIG_FILE, 'w') as f:
+        # Create it readable by the user only, since it can contain tokens
+        fd = os.open(self.CONFIG_FILE,
+                     os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with open(fd, 'w', encoding='utf-8') as f:
             f.write("# gitfetch configuration file\n")
             f.write("# See docs/providers.md for provider configuration\n")
             f.write("# See docs/colors.md for color customization\n\n")

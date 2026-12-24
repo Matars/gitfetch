@@ -10,7 +10,7 @@ gitfetch supports multiple Git hosting platforms with different authentication m
 
 ## GitHub
 
-**Authentication**: Uses GitHub CLI (gh) or personal access token
+**Authentication**: Uses GitHub CLI (gh), which must be installed and logged in
 
 **Setup (CLI)**:
 
@@ -20,7 +20,7 @@ gitfetch supports multiple Git hosting platforms with different authentication m
 
 **Token Configuration**:
 
-You can also set a token via:
+You can also give the CLI a different token via:
 - Config file: set `token` in `[github]` section of `~/.config/gitfetch/gitfetch.conf`
 - Environment variable: `GH_TOKEN`
 
@@ -31,7 +31,7 @@ You can also set a token via:
 
 ## GitLab
 
-**Authentication**: Uses GitLab CLI (glab) or personal access token
+**Authentication**: Uses GitLab CLI (glab), which must be installed and logged in
 
 **Setup (CLI)**:
 
@@ -41,7 +41,7 @@ You can also set a token via:
 
 **Token Configuration**:
 
-You can also set a token via:
+You can also give the CLI a different token via:
 - Config file: set `token` in `[gitlab]` section of `~/.config/gitfetch/gitfetch.conf`
 - Environment variable: `GITLAB_TOKEN`
 

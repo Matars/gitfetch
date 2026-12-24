@@ -9,27 +9,10 @@ import re
 import unicodedata
 from datetime import datetime
 from .config import ConfigManager
+from .stats import calculate_streaks
+from .terminal import hex_to_ansi
 from .text_patterns import CHAR_PATTERNS
 import subprocess
-import webcolors
-
-def hex_to_ansi(hex_color: str, background: bool = False) -> str:
-    """Convert hex color to ANSI escape code."""
-    if not hex_color.startswith('#'):
-        return hex_color  # Already ANSI or invalid
-    hex_color = hex_color.lstrip('#')
-    if len(hex_color) != 6:
-        return hex_color
-    try:
-        r = int(hex_color[0:2], 16)
-        g = int(hex_color[2:4], 16)
-        b = int(hex_color[4:6], 16)
-        if background:
-            return f'\033[48;2;{r};{g};{b}m'
-        else:
-            return f'\033[38;2;{r};{g};{b}m'
-    except ValueError:
-        return hex_color
 
 
 class DisplayFormatter:
@@ -1094,39 +1077,7 @@ class DisplayFormatter:
 
     def _calculate_streaks(self, weeks_data: list) -> tuple:
         """Calculate current and max contribution streaks."""
-        if not weeks_data:
-            return 0, 0
-
-        # Flatten contributions in reverse chronological order (newest first)
-        all_contributions = []
-        for week in weeks_data:
-            for day in week.get('contributionDays', []):
-                all_contributions.append(day.get('contributionCount', 0))
-
-        all_contributions.reverse()
-
-        current_streak = 0
-        max_streak = 0
-        temp_streak = 0
-
-        # Calculate current streak (ending with most recent contribution)
-        for contrib in all_contributions:
-            if contrib > 0:
-                current_streak += 1
-            else:
-                break
-
-        # Calculate max streak
-        temp_streak = 0
-        for contrib in all_contributions:
-            if contrib > 0:
-                temp_streak += 1
-                if temp_streak > max_streak:
-                    max_streak = temp_streak
-            else:
-                temp_streak = 0
-
-        return current_streak, max_streak
+        return calculate_streaks(weeks_data)
 
     def _get_achievement_entries(self, current_streak: int, max_streak: int,
                                  total_contribs: int) -> list:
@@ -1286,8 +1237,6 @@ class DisplayFormatter:
 
         color_code = colors.get(color.lower())
         reset = colors['reset']
-        if not color_code and color_code in webcolors.names():
-            color_code = hex_to_ansi(webcolors.name_to_hex(color_code))
 
         if not self.enable_color or not color_code:
             return text

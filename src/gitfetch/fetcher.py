@@ -10,6 +10,8 @@ import sys
 import os
 import re
 
+from .stats import calculate_streaks, language_percentages
+
 
 class BaseFetcher(ABC):
     """Abstract base class for git hosting provider fetchers."""
@@ -59,6 +61,29 @@ class BaseFetcher(ABC):
             Dictionary containing user statistics
         """
         pass
+
+    def _fetch_all_pages(self, endpoint: str, page_size: str) -> list:
+        """
+        Fetch every page of a REST endpoint that returns a list.
+
+        Reads until an empty page, because a server may return fewer items
+        per page than requested.
+
+        Args:
+            endpoint: API endpoint without query parameters
+            page_size: Query parameter that sets the items per page
+
+        Returns:
+            Items of all pages
+        """
+        items: list = []
+        page = 1
+        while True:
+            batch = self._api_request(f'{endpoint}?page={page}&{page_size}')
+            if not batch:
+                return items
+            items.extend(batch)
+            page += 1
 
     @staticmethod
     def _build_contribution_graph_from_git(repo_path: str = ".") -> list:
@@ -266,57 +291,11 @@ class GitHubFetcher(BaseFetcher):
 
         total_stars = sum(repo.get('stargazers_count', 0) for repo in repos)
         total_forks = sum(repo.get('forks_count', 0) for repo in repos)
-        languages = self._calculate_language_stats(repos)
+        languages = language_percentages(
+            repo.get('language') for repo in repos)
 
-        # Fetch contribution graph
-        contrib_graph = self._fetch_contribution_graph(username)
-
-        # Calculate current contribution streak (most recent consecutive days
-        # with contributions). Flatten days in chronological order and then
-        # compute streak ending with the most recent day.
-        current_streak = 0
-        try:
-            all_contributions = []
-            for week in contrib_graph:
-                for day in week.get('contributionDays', []):
-                    all_contributions.append(day.get('contributionCount', 0))
-
-            # Reverse to make newest first
-            all_contributions.reverse()
-            for contrib in all_contributions:
-                if contrib > 0:
-                    current_streak += 1
-                else:
-                    break
-        except Exception:
-            current_streak = 0
-
-        # Use @me for search queries if this is the authenticated user
-        search_username = self._get_search_username(username)
-
-        pull_requests = {
-            'awaiting_review': self._search_items(
-                f'is:pr state:open review-requested:{search_username}'
-            ),
-            'open': self._search_items(
-                f'is:pr state:open author:{search_username}'
-            ),
-            'mentions': self._search_items(
-                f'is:pr state:open mentions:{search_username}'
-            ),
-        }
-
-        issues = {
-            'assigned': self._search_items(
-                f'is:issue state:open assignee:{search_username}'
-            ),
-            'created': self._search_items(
-                f'is:issue state:open author:{search_username}'
-            ),
-            'mentions': self._search_items(
-                f'is:issue state:open mentions:{search_username}'
-            ),
-        }
+        activity = self._fetch_activity(username)
+        contrib_graph = activity['contribution_graph']
 
         return {
             'total_stars': total_stars,
@@ -325,31 +304,10 @@ class GitHubFetcher(BaseFetcher):
             'languages': languages,
             'contribution_graph': contrib_graph,
             # Include current streak so it gets cached and reused by display
-            'current_streak': current_streak,
-            'pull_requests': pull_requests,
-            'issues': issues,
+            'current_streak': calculate_streaks(contrib_graph)[0],
+            'pull_requests': activity['pull_requests'],
+            'issues': activity['issues'],
         }
-
-    def _get_search_username(self, username: str) -> str:
-        """
-        Get the username to use for search queries.
-        Uses @me for the authenticated user, otherwise the provided username.
-
-        Args:
-            username: The username to check
-
-        Returns:
-            Username for search queries (@me or the actual username)
-        """
-        try:
-            # Get the authenticated user's login
-            auth_user = self._gh_api('/user')
-            if auth_user.get('login') == username:
-                return '@me'
-        except Exception:
-            # If we can't determine auth user, use provided username
-            pass
-        return username
 
     def _fetch_repos(self, username: str) -> list:
         """
@@ -384,69 +342,101 @@ class GitHubFetcher(BaseFetcher):
 
         return repos
 
-    def _calculate_language_stats(self, repos: list) -> Dict[str, float]:
+    # Sections of the dashboard and the GitHub search behind each of them
+    _SEARCHES = {
+        ('pull_requests', 'awaiting_review'): 'is:pr review-requested:{user}',
+        ('pull_requests', 'open'): 'is:pr author:{user}',
+        ('pull_requests', 'mentions'): 'is:pr mentions:{user}',
+        ('issues', 'assigned'): 'is:issue assignee:{user}',
+        ('issues', 'created'): 'is:issue author:{user}',
+        ('issues', 'mentions'): 'is:issue mentions:{user}',
+    }
+
+    def _fetch_activity(self, username: str) -> Dict[str, Any]:
         """
-        Calculate language usage statistics from repositories.
+        Fetch the contribution graph, pull requests and issues of a user.
+
+        Everything is requested in a single GraphQL call.
 
         Args:
-            repos: List of repository data
+            username: GitHub username
 
         Returns:
-            Dictionary mapping language names to percentages
+            Dictionary with contribution_graph, pull_requests and issues
         """
-        from collections import defaultdict
+        variables = {'login': username}
+        searches = []
+        for i, search in enumerate(self._SEARCHES.values()):
+            variables[f'q{i}'] = (
+                f"is:open {search.format(user=username)}")
+            searches.append(
+                f's{i}: search(type: ISSUE, first: 5, query: $q{i}) '
+                '{ issueCount nodes { ...item } }')
 
-        # First pass: collect all language occurrences with their casing
-        language_occurrences: Dict[str, Dict[str, int]] = defaultdict(
-            lambda: defaultdict(int))
+        declarations = ', '.join(f'${name}: String!' for name in variables)
+        fields = 'title url number repository { nameWithOwner }'
+        query = f"""
+        query({declarations}) {{
+          user(login: $login) {{
+            contributionsCollection {{
+              contributionCalendar {{
+                weeks {{ contributionDays {{ contributionCount date }} }}
+              }}
+            }}
+          }}
+          {' '.join(searches)}
+        }}
+        fragment item on SearchResultItem {{
+          ... on Issue {{ {fields} }}
+          ... on PullRequest {{ {fields} }}
+        }}
+        """
+        data = self._graphql(query, variables)
 
-        for repo in repos:
-            language = repo.get('language')
-            if language:
-                # Group by lowercase name, but keep track of different casings
-                normalized = language.lower()
-                language_occurrences[normalized][language] += 1
-
-        # Second pass: choose canonical casing (most frequent) and sum counts
-        language_counts: Dict[str, int] = {}
-
-        for normalized, casings in language_occurrences.items():
-            # Find the most common casing
-            canonical_name = max(casings.items(), key=lambda x: x[1])[0]
-            # Sum all occurrences for this language
-            total_count = sum(casings.values())
-            language_counts[canonical_name] = total_count
-
-        # Calculate percentages
-        total = sum(language_counts.values())
-        if total == 0:
-            return {}
-
-        language_percentages = {
-            lang: (count / total) * 100
-            for lang, count in language_counts.items()
+        # The user is null for organizations, which have no graph
+        user = data.get('user') or {}
+        activity: Dict[str, Any] = {
+            'contribution_graph': user.get(
+                'contributionsCollection', {}).get(
+                    'contributionCalendar', {}).get('weeks', []),
+            'pull_requests': {},
+            'issues': {},
         }
+        for i, (section, name) in enumerate(self._SEARCHES):
+            result = data.get(f's{i}') or {}
+            activity[section][name] = {
+                'total_count': result.get('issueCount', 0),
+                'items': [
+                    {
+                        'title': node.get('title', ''),
+                        'repo': (node.get('repository') or {}).get(
+                            'nameWithOwner', ''),
+                        'url': node.get('url', ''),
+                        'number': node.get('number'),
+                    }
+                    for node in result.get('nodes') or [] if node
+                ],
+            }
+        return activity
 
-        return language_percentages
+    def _graphql(self, query: str, variables: Dict[str, str]) -> Dict[str, Any]:
+        """
+        Run a GraphQL query using gh CLI.
 
-    def _search_items(self, query: str, per_page: int = 5) -> Dict[str, Any]:
-        """Search issues and PRs using GitHub CLI search command."""
+        GitHub can answer with both data and errors, for example when one
+        organization blocks the token. Whatever data came back is returned.
+
+        Args:
+            query: GraphQL query
+            variables: String variables used by the query
+
+        Returns:
+            The data part of the response
+        """
+        cmd = ['gh', 'api', 'graphql', '-f', f'query={query}']
+        for name, value in variables.items():
+            cmd.extend(['-f', f'{name}={value}'])
         try:
-            # Determine search type based on query
-            search_type = 'prs' if 'is:pr' in query else 'issues'
-
-            # Remove is:pr/issue from query as it's implied by search type
-            query = query.replace('is:pr ', '').replace('is:issue ', '')
-
-            # Parse query string and convert to command-line flags
-            flags = self._parse_search_query(query)
-
-            # Build command with proper flags
-            cmd = ['gh', 'search', search_type] + flags + [
-                '--limit', str(per_page),
-                '--json', 'number,title,repository,url,state'
-            ]
-
             result = subprocess.run(
                 cmd,
                 capture_output=True,
@@ -454,157 +444,16 @@ class GitHubFetcher(BaseFetcher):
                 timeout=30,
                 env=self._build_env()
             )
-            if result.returncode != 0:
-                return {'total_count': 0, 'items': []}
+        except subprocess.TimeoutExpired:
+            raise Exception("GitHub API request timed out")
 
-            data = json.loads(result.stdout)
-            items = []
-            for item in data[:per_page]:
-                repo_info = item.get('repository', {})
-                repo_name = repo_info.get(
-                    'nameWithOwner',
-                    repo_info.get('name', '')
-                )
-                items.append({
-                    'title': item.get('title', ''),
-                    'repo': repo_name,
-                    'url': item.get('url', ''),
-                    'number': item.get('number')
-                })
-
-            # gh search doesn't return total count in JSON, use item count
-            return {
-                'total_count': len(items),
-                'items': items
-            }
-        except (subprocess.TimeoutExpired, json.JSONDecodeError):
-            return {'total_count': 0, 'items': []}
-
-    def _parse_search_query(self, query: str) -> list:
-        """Parse search query string into command-line flags."""
-        flags = []
-        parts = query.split()
-
-        for part in parts:
-            if ':' in part:
-                key, value = part.split(':', 1)
-                if key == 'assignee':
-                    flags.extend(['--assignee', value])
-                elif key == 'author':
-                    flags.extend(['--author', value])
-                elif key == 'mentions':
-                    flags.extend(['--mentions', value])
-                elif key == 'review-requested':
-                    flags.extend(['--review-requested', value])
-                elif key == 'state':
-                    flags.extend(['--state', value])
-                elif key == 'is':
-                    # Handle is:pr and is:issue
-                    # For prs search, we don't need this flag
-                    # For issues search, is:issue is default
-                    pass
-                else:
-                    # For other qualifiers, add as search term
-                    flags.append(part)
-            else:
-                # Add as general search term
-                flags.append(part)
-
-        return flags
-
-    @staticmethod
-    def _extract_repo_name(repo_url: str) -> str:
-        """Extract owner/repo from a repository API URL."""
-        if not repo_url:
-            return ""
-
-        parts = repo_url.rstrip('/').split('/')
-        if len(parts) >= 2:
-            return f"{parts[-2]}/{parts[-1]}"
-        return repo_url
-
-    def _get_rate_limit(self) -> Dict[str, Any]:
-        """
-        Check current GitHub API rate limit status.
-
-        Returns:
-            Dictionary containing rate limit info
-        """
-        return self._gh_api('/rate_limit')
-
-    def _fetch_contribution_graph(self, username: str) -> list:
-        """
-        Fetch contribution graph data using GraphQL.
-
-        Args:
-            username: GitHub username
-
-        Returns:
-            List of weeks with contribution data
-        """
-        queries = [
-            # Preferred query: include private contributions when available.
-            f'''{{
-              user(login: "{username}") {{
-                contributionsCollection(includePrivate: true) {{
-                  contributionCalendar {{
-                    weeks {{
-                      contributionDays {{
-                        contributionCount
-                        date
-                      }}
-                    }}
-                  }}
-                }}
-              }}
-            }}''',
-            # Fallback query for auth/scope combinations where includePrivate
-            # can fail.
-            f'''{{
-              user(login: "{username}") {{
-                contributionsCollection {{
-                  contributionCalendar {{
-                    weeks {{
-                      contributionDays {{
-                        contributionCount
-                        date
-                      }}
-                    }}
-                  }}
-                }}
-              }}
-            }}''',
-        ]
-
-        for query in queries:
-            try:
-                result = subprocess.run(
-                    ['gh', 'api', 'graphql', '-f', f'query={query}'],
-                    capture_output=True,
-                    text=True,
-                    timeout=30,
-                    env=self._build_env()
-                )
-
-                if result.returncode != 0:
-                    continue
-
-                data = json.loads(result.stdout)
-                weeks = data.get('data', {}).get('user', {}).get(
-                    'contributionsCollection', {}).get(
-                        'contributionCalendar', {}).get('weeks', None)
-
-                if isinstance(weeks, list):
-                    if data.get('errors'):
-                        if weeks:
-                            return weeks
-                        continue
-                    return weeks
-
-            except (subprocess.TimeoutExpired, json.JSONDecodeError, KeyError):
-                continue
-
-        return []
+        try:
+            data = json.loads(result.stdout).get('data')
+        except (json.JSONDecodeError, AttributeError):
+            data = None
+        if not data:
+            raise Exception(f"GitHub GraphQL query failed: {result.stderr}")
+        return data
 
 
 class GitLabFetcher(BaseFetcher):
@@ -736,19 +585,10 @@ class GitLabFetcher(BaseFetcher):
         user_id = user_data.get('id')
 
         # Fetch user's projects
-        repos = self._api_request(f'/users/{user_id}/projects')
+        repos = self._fetch_all_pages(f'/users/{user_id}/projects', 'per_page=100')
 
         total_stars = sum(repo.get('star_count', 0) for repo in repos)
         total_forks = sum(repo.get('forks_count', 0) for repo in repos)
-
-        # Calculate language stats
-        languages = {}
-        for repo in repos:
-            lang = repo.get('language', 'Unknown')
-            if lang in languages:
-                languages[lang] += 1
-            else:
-                languages[lang] = 1
 
         # GitLab doesn't have contribution graphs like GitHub
         # Return simplified stats
@@ -756,7 +596,8 @@ class GitLabFetcher(BaseFetcher):
             'total_stars': total_stars,
             'total_forks': total_forks,
             'total_repos': len(repos),
-            'languages': languages,
+            # The project list does not include languages
+            'languages': {},
             'contribution_graph': [],  # Not available
             'pull_requests': {'open': 0, 'awaiting_review': 0, 'mentions': 0},
             'issues': {'assigned': 0, 'created': 0, 'mentions': 0},
@@ -849,19 +690,13 @@ class GiteaFetcher(BaseFetcher):
             user_data = self.fetch_user_data(username)
 
         # Fetch user's repositories
-        repos = self._api_request(f'/users/{username}/repos')
+        repos = self._fetch_all_pages(f'/users/{username}/repos', 'limit=50')
 
         total_stars = sum(repo.get('stars_count', 0) for repo in repos)
         total_forks = sum(repo.get('forks_count', 0) for repo in repos)
 
-        # Calculate language stats
-        languages = {}
-        for repo in repos:
-            lang = repo.get('language', 'Unknown')
-            if lang and lang in languages:
-                languages[lang] += 1
-            elif lang:
-                languages[lang] = 1
+        languages = language_percentages(
+            repo.get('language') for repo in repos)
 
         # Gitea doesn't have contribution graphs or PR/issue stats like GitHub
         return {
