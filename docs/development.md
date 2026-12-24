@@ -25,6 +25,23 @@ The rendered layouts are compared with the files in `tests/snapshots/`. After an
 intended visual change, update them with `UPDATE_SNAPSHOTS=1 make test` and
 review the difference.
 
+## Before and After Screenshots
+
+Every pull request that changes what gitfetch looks like shows it before and
+after. This compares your changes with `main` in three terminal sizes, using a
+made-up profile. It needs Chrome, Chromium, Brave or Edge, and doesn't run on
+Windows:
+
+```bash
+pip install -e ".[dev]"
+python scripts/screenshots.py
+```
+
+Drag the images from the `screenshots` folder into the pull request. Use
+`--size 80x24` for other sizes, and put options for gitfetch after `--`.
+Maintainers can add `--publish 84` to upload the images for pull request 84 and
+get the Markdown for its description.
+
 ## Building Binaries
 
 Standalone executables are built automatically on release via GitHub Actions.
@@ -65,6 +82,7 @@ gitfetch/
 │   ├── stats.py          # Streak, total and language calculations
 │   └── text_patterns.py  # ASCII art patterns
 ├── tests/                # Unit tests
+├── scripts/              # Before and after screenshots
 ├── docs/                 # Documentation site
 ├── run.py                # PyInstaller entry point
 ├── pyproject.toml        # Project configuration

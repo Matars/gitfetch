@@ -35,6 +35,7 @@ dependencies = [
 [project.optional-dependencies]
 dev = [
     "pytest>=7.0.0",
+    "pyte>=0.8.0",
     "black>=23.0.0",
     "mypy>=1.0.0",
 ]
