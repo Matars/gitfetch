@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [1.4.1] - 2026-12-24
 
 ### Fixed
 - Pull request and issue counts no longer stop at 5
