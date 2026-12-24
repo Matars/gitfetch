@@ -27,6 +27,7 @@ custom_box = ■
 - `provider_url`: API URL for the provider
 - `custom_box`: Character used for contribution blocks (default: ■)
 - `show_date`: Show month/date labels (true/false, default: true)
+- `live`: Stay open and follow the window size, like `--live` (true/false, default: false)
 
 **Note**: Custom graph dimensions (`--width`, `--height`) and section visibility flags (`--no-*`) are command-line only and not saved in the configuration file.
 
@@ -107,10 +108,4 @@ Custom dimensions (`--width`, `--height`) control how many weeks/days are visibl
 
 ## Intelligent Layout System
 
-gitfetch automatically selects the best layout based on your terminal dimensions:
-
-- **Full Layout**: Shows all sections when width ≥ 120 columns
-- **Compact Layout**: Shows graph and key info side-by-side for medium terminals
-- **Minimal Layout**: Shows only the contribution graph for narrow terminals
-
-The system considers both terminal width AND height to ensure optimal display.
+gitfetch arranges its sections to fit your terminal, see [Usage](usage.md#-intelligent-layout-system).

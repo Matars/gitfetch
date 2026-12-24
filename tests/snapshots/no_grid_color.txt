@@ -1,21 +1,18 @@
-  [38;2;118;215;161mOcto Cat 猫[0m - [38;2;255;184;108m2,694[0m [38;2;118;215;161mcontributions this year[0m
-  [38;2;68;71;90m──────────────────────────────────────────[0m
-  [1mBio:        [0m Building things with  tentacles
-  [1mCompany:    [0m @github
-  [1mWebsite:    [0m https://example.com
-  [1mStars:      [0m 444 ⭐
-  
-  [38;2;118;215;161mTOP LANGUAGES[0m
-  [38;2;68;71;90m─────────────[0m
-  [1mPython:     [0m [92m▰▰▰▰▰▰▰▰▰▰▰▰[0m▱▱▱▱▱▱▱▱▱▱▱▱  50.0%
-  [1mJupyter:    [0m [92m▰▰▰▰▰▰[0m▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱  25.0%
-  [1mGo:         [0m [92m▰▰▰[0m▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱  12.5%
-  [1mRust:       [0m [92m▰▰[0m▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱   6.2%
-  [1mC:          [0m [92m▰[0m▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱   4.0%
-  
-  [38;2;118;215;161mACHIEVEMENTS[0m
-  [38;2;68;71;90m────────────[0m
-  [91m🔥[0m Current Streak  7 days
-  [93m⭐[0m Best Streak     10 days
-  [96m🎖️[0m Contributions   1k+
+    [38;2;118;215;161mOcto Cat 猫[0m - [38;2;255;184;108m2,694[0m [38;2;118;215;161mcontributions this year[0m
+    [38;2;68;71;90m──────────────────────────────────────────[0m
+    [1mBio:        [0m Building things with  tentacles
+    [1mCompany:    [0m @github
+    [1mWebsite:    [0m https://example.com
+    [1mStars:      [0m 444 ⭐
+
+    [38;2;118;215;161mACHIEVEMENTS[0m                 [38;2;118;215;161mTOP LANGUAGES[0m                                  [38;2;118;215;161mPULL REQUESTS[0m                                     [38;2;118;215;161mISSUES[0m
+    [38;2;68;71;90m────────────[0m                 [38;2;68;71;90m─────────────[0m                                  [38;2;68;71;90m─────────────[0m                                     [38;2;68;71;90m──────[0m
+    [91m🔥[0m Current Streak  7 days    [1mPython:     [0m [92m▰▰▰▰▰▰▰▰▰▰▰▰[0m▱▱▱▱▱▱▱▱▱▱▱▱  50.0%   [38;2;118;215;161mAwaiting Review: [0m 0                               [38;2;118;215;161mAssigned:       [0m 97
+    [93m⭐[0m Best Streak     10 days   [1mJupyter:    [0m [92m▰▰▰▰▰▰[0m▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱  25.0%     • None                                            • One (octocat/hello-w…)
+    [96m🏆[0m Contributions   1k+       [1mGo:         [0m [92m▰▰▰[0m▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱  12.5%   [38;2;118;215;161mYour Open PRs:   [0m 12                                • Two (octocat/hello-w…)
+                                 [1mRust:       [0m [92m▰▰[0m▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱   6.2%     • Short (octocat/hello-w…)                        • Three (octocat/hello-w…)
+                                 [1mC:          [0m [92m▰[0m▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱   4.0%     • A much longer title tha… (octocat/hello-w…)   [38;2;118;215;161mCreated (open): [0m 0
+                                                                                  • 修复一个非常长的中文标… (octocat/hello-w…)      • None
+                                                                                [38;2;118;215;161mMentions:        [0m 1                               [38;2;118;215;161mMentions:       [0m 0
+                                                                                  • Ping (octocat/hello-w…)                         • None
 

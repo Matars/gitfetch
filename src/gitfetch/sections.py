@@ -16,7 +16,7 @@ BAR_WIDTH = 24
 MILESTONES = [
     (10000, "💎", 'magenta', '10k+'),
     (5000, "👑", 'yellow', '5k+'),
-    (1000, "🎖️", 'cyan', '1k+'),
+    (1000, "🏆", 'cyan', '1k+'),
     (100, "🏆", 'yellow', '100+'),
 ]
 
@@ -61,39 +61,43 @@ class Sections:
                 lines.append(f"{self._label(label)} {value}")
         return lines
 
-    def languages(self, stats: Dict[str, Any]) -> list:
-        """Return the five most used languages with their share."""
+    def languages(self, stats: Dict[str, Any],
+                  width: int = 80) -> list:
+        """Return the five most used languages, with bars that fit."""
         languages = stats.get('languages', {})
         if not languages:
             return []
 
+        # Next to the bar are the label, 2 spaces and the percentage
+        bar_width = max(0, min(BAR_WIDTH, width - 12 - 2 - 6))
         lines = self._header("Top Languages")
         top = sorted(languages.items(), key=lambda item: item[1],
                      reverse=True)[:5]
         for name, percentage in top:
             if name.lower() == 'jupyter notebook':
                 name = 'Jupyter'
-            lines.append(f"{self._label(name)} {self._bar(percentage)} "
+            lines.append(f"{self._label(name)} {self._bar(percentage, bar_width)} "
                          f"{percentage:5.1f}%")
         return lines
 
-    def pull_requests(self, stats: Dict[str, Any]) -> list:
+    def pull_requests(self, stats: Dict[str, Any],
+                      max_items: int = 3) -> list:
         """Return the open pull requests that involve the user."""
         data = stats.get('pull_requests') or {}
         return self._dashboard("Pull Requests", {
             'Awaiting Review': data.get('awaiting_review'),
             'Your Open PRs': data.get('open'),
             'Mentions': data.get('mentions'),
-        })
+        }, max_items)
 
-    def issues(self, stats: Dict[str, Any]) -> list:
+    def issues(self, stats: Dict[str, Any], max_items: int = 3) -> list:
         """Return the open issues that involve the user."""
         data = stats.get('issues') or {}
         return self._dashboard("Issues", {
             'Assigned': data.get('assigned'),
             'Created (open)': data.get('created'),
             'Mentions': data.get('mentions'),
-        })
+        }, max_items)
 
     def achievements(self, weeks: List[Dict[str, Any]]) -> list:
         """Return streaks and the contribution milestone."""
@@ -121,8 +125,9 @@ class Sections:
             lines.append(f"{label}{padding}  {entry[-1]}")
         return lines
 
-    def _dashboard(self, title: str, groups: Dict[str, Any]) -> list:
-        """Return a section with a total and up to 3 items per group."""
+    def _dashboard(self, title: str, groups: Dict[str, Any],
+                   max_items: int) -> list:
+        """Return a section with a total and some items per group."""
         lines = self._header(title)
         width = max(len(label) for label in groups) + 2
         for label, data in groups.items():
@@ -130,8 +135,8 @@ class Sections:
             heading = self.palette.apply(f"{label + ':':<{width}}", 'header')
             lines.append(f"{heading} {data.get('total_count', 0)}")
 
-            items = data.get('items', [])[:3]
-            if not items:
+            items = data.get('items', [])[:max_items]
+            if not items and max_items:
                 lines.append("  • None")
             for item in items:
                 line = f"  • {truncate_text(item.get('title', ''), 24)}"
@@ -152,12 +157,12 @@ class Sections:
         """Return a label padded so that the values line up."""
         return self.palette.apply(f"{text + ':':<12}", 'bold')
 
-    def _bar(self, percentage: float) -> str:
+    def _bar(self, percentage: float, width: int) -> str:
         """Return a progress bar."""
         share = max(0.0, min(percentage, 100.0)) / 100
-        filled = int(round(share * BAR_WIDTH))
+        filled = int(round(share * width))
         return (self.palette.apply("▰" * filled, 'green')
-                + "▱" * (BAR_WIDTH - filled))
+                + "▱" * (width - filled))
 
 
 def side_by_side(left: list, right: list, gap: str,

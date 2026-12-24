@@ -15,13 +15,14 @@ from .cache import CacheManager
 from .config import ConfigManager
 from .providers import ProviderConfig, PROVIDER_ENV_VARS, PROVIDER_DEFAULT_URLS
 from .simulation import grid_to_weeks, shapes_to_grid, text_to_grid
-from . import __version__
+from . import __version__, live
 
 
-def _background_refresh_cache_subprocess(username: str) -> None:
+def _background_refresh_cache_subprocess(username: str) -> int:
     """
     Background cache refresh function that runs as a standalone script.
     This is called by the subprocess, not directly.
+    Returns the exit code.
     """
     try:
         # Re-create components
@@ -40,9 +41,10 @@ def _background_refresh_cache_subprocess(username: str) -> None:
 
         fresh_user_data, fresh_stats = fetcher.fetch_all(username)
         cache_manager.cache_user_data(username, fresh_user_data, fresh_stats)
+        return 0
     except Exception:
         # Silent fail - this is background refresh
-        pass
+        return 1
 
 
 def _create_cache_manager(config_manager: ConfigManager,
@@ -54,7 +56,7 @@ def _create_cache_manager(config_manager: ConfigManager,
     )
 
 
-def _spawn_background_refresh(username: str) -> None:
+def _spawn_background_refresh(username: str) -> subprocess.Popen:
     """Refresh the cache in a process that outlives this one."""
     env = os.environ.copy()
     if getattr(sys, 'frozen', False):
@@ -65,7 +67,7 @@ def _spawn_background_refresh(username: str) -> None:
     else:
         command = [sys.executable, "-m", "gitfetch.cli"]
 
-    subprocess.Popen(
+    return subprocess.Popen(
         [*command, "--background-refresh", username],
         stdout=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
@@ -73,6 +75,38 @@ def _spawn_background_refresh(username: str) -> None:
         start_new_session=True,  # detach from parent
         env=env,
     )
+
+
+def _create_formatter(args: argparse.Namespace,
+                      config_manager: ConfigManager) -> DisplayFormatter:
+    """Create a formatter with the options from the command line."""
+    # Months don't line up with a simulated graph
+    hide_date = args.no_date or args.text or args.shape
+
+    return DisplayFormatter(
+        config_manager,
+        custom_box=args.custom_box,
+        show_date=False if hide_date else None,
+        graph_only=args.graph_only,
+        show_achievements=not args.no_achievements,
+        show_languages=not args.no_languages,
+        show_issues=not args.no_issues,
+        show_pr=not args.no_pr,
+        show_account=not args.no_account,
+        show_grid=not args.no_grid,
+        custom_width=args.width,
+        custom_height=args.height,
+        graph_timeline=args.graph_timeline,
+        spaced=args.spaced or not args.not_spaced,
+    )
+
+
+def _use_live_mode(args: argparse.Namespace,
+                   config_manager: ConfigManager) -> bool:
+    """Return whether to stay open instead of printing once."""
+    if args.once or not live.is_supported():
+        return False
+    return args.live or config_manager.get_live()
 
 
 def _debug_enabled() -> bool:
@@ -107,6 +141,19 @@ Supports GitHub, GitLab, Gitea, and Sourcehut.""",
         "--no-cache",
         action="store_true",
         help="Bypass cache and fetch fresh data"
+    )
+
+    mode_group = general_group.add_mutually_exclusive_group()
+    mode_group.add_argument(
+        "--live",
+        action="store_true",
+        help="Stay open, follow the window size and refresh the data"
+    )
+
+    mode_group.add_argument(
+        "--once",
+        action="store_true",
+        help="Print once and exit, even if live mode is on in the config"
     )
 
     general_group.add_argument(
@@ -258,27 +305,6 @@ def main() -> int:
             from .fetcher import BaseFetcher
 
             config_manager = ConfigManager()
-            formatter = DisplayFormatter(
-                config_manager,
-                custom_box=args.custom_box,
-                show_date=False if args.no_date else None,
-                graph_only=args.graph_only,
-                show_achievements=not args.no_achievements,
-                show_languages=not args.no_languages,
-                show_issues=not args.no_issues,
-                show_pr=not args.no_pr,
-                show_account=not args.no_account,
-                show_grid=not args.no_grid,
-                custom_width=args.width,
-                custom_height=args.height,
-                graph_timeline=args.graph_timeline,
-            )
-            spaced = True
-            if args.spaced:
-                spaced = True
-            elif args.not_spaced:
-                spaced = False
-
             weeks = BaseFetcher._build_contribution_graph_from_git()
             if not weeks:
                 print("No contributions found in local repository.")
@@ -292,13 +318,17 @@ def main() -> int:
                 'website': '',
             }
 
-            formatter.display(repo_name, user_data, stats, spaced=spaced)
+            formatter = _create_formatter(args, config_manager)
+            if _use_live_mode(args, config_manager):
+                live.LiveView(formatter, (user_data, stats)).run()
+            else:
+                formatter.display(user_data, stats)
             return 0
 
         # Handle background refresh mode (hidden feature)
         if args.background_refresh:
-            _background_refresh_cache_subprocess(args.background_refresh)
-            return 0
+            return _background_refresh_cache_subprocess(
+                args.background_refresh)
 
         if args.change_provider:
             config_manager = ConfigManager()
@@ -358,30 +388,8 @@ def main() -> int:
             provider_config.name, provider_config.url, provider_config.token or None
         )
 
-        # Months don't line up with a simulated graph
-        hide_date = args.no_date or args.text or args.shape
-
-        formatter = DisplayFormatter(
-            config_manager,
-            custom_box=args.custom_box,
-            show_date=False if hide_date else None,
-            graph_only=args.graph_only,
-            show_achievements=not args.no_achievements,
-            show_languages=not args.no_languages,
-            show_issues=not args.no_issues,
-            show_pr=not args.no_pr,
-            show_account=not args.no_account,
-            show_grid=not args.no_grid,
-            custom_width=args.width,
-            custom_height=args.height,
-            graph_timeline=args.graph_timeline,
-        )
-        if args.spaced:
-            spaced = True
-        elif args.not_spaced:
-            spaced = False
-        else:
-            spaced = True
+        formatter = _create_formatter(args, config_manager)
+        use_live_mode = _use_live_mode(args, config_manager)
 
         # If --text or --shape provided, simulate contribution graph
         # and reuse cached metadata (issues, PRs, languages, achievements)
@@ -441,12 +449,10 @@ def main() -> int:
                 print("display name not set")
                 return 1
 
-            formatter.display(
-                display_name,
-                user_data,
-                stats,
-                spaced=spaced,
-            )
+            if use_live_mode:
+                live.LiveView(formatter, (user_data, stats)).run()
+            else:
+                formatter.display(user_data, stats)
             return 0
 
         # Handle cache clearing
@@ -476,6 +482,34 @@ def main() -> int:
             print("Error: Username is required", file=sys.stderr)
             return 1
 
+        def load_cached():
+            """Return the cached data, however old, or None."""
+            user_data = cache_manager.get_stale_cached_user_data(username)
+            stats = cache_manager.get_stale_cached_stats(username)
+            if user_data is None or stats is None:
+                return None
+            return user_data, stats
+
+        def show(user_data, stats, outdated=False) -> None:
+            """Display the data, and update it if it is outdated."""
+            if use_live_mode:
+                minutes = config_manager.get_cache_expiry_minutes()
+                live.LiveView(
+                    formatter, (user_data, stats),
+                    start_refresh=lambda: _spawn_background_refresh(username),
+                    load=load_cached,
+                    interval=max(1, minutes) * 60,
+                ).run(refresh_now=outdated)
+                return
+
+            formatter.display(user_data, stats)
+            if outdated:
+                try:
+                    _spawn_background_refresh(username)
+                except Exception:
+                    # If subprocess fails, silently continue
+                    pass
+
         # Fetch data (with or without cache)
         try:
             use_cache = not args.no_cache
@@ -486,25 +520,13 @@ def main() -> int:
 
                 # If fresh cache is available, just display
                 if user_data is not None and stats is not None:
-                    formatter.display(username, user_data,
-                                      stats, spaced=spaced)
+                    show(user_data, stats)
                     return 0
 
                 # Try stale cache for immediate display
-                stale_user_data = cache_manager.get_stale_cached_user_data(
-                    username)
-                stale_stats = cache_manager.get_stale_cached_stats(username)
-
-                if stale_user_data is not None and stale_stats is not None:
-                    formatter.display(username, stale_user_data,
-                                      stale_stats, spaced=spaced)
-
-                    try:
-                        _spawn_background_refresh(username)
-                    except Exception:
-                        # If subprocess fails, silently continue
-                        pass
-
+                stale_data = load_cached()
+                if stale_data is not None:
+                    show(*stale_data, outdated=True)
                     return 0
 
                 # No cache at all so fall through to fresh fetch
@@ -514,7 +536,7 @@ def main() -> int:
             cache_manager.cache_user_data(username, user_data, stats)
 
             # Display the results
-            formatter.display(username, user_data, stats, spaced=spaced)
+            show(user_data, stats)
             return 0
 
         except Exception as e:

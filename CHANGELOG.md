@@ -1,5 +1,14 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+- `gitfetch --live` stays open, follows the window size and refreshes the data. Set `live = true` in the config to make it the default, and use `--once` to print once anyway
+
+### Changed
+- Sections flow to fit the window instead of switching between three fixed layouts, so more information is shown in most window sizes
+- The contributions achievement uses 🏆, as terminals disagree on the width of the old emoji
+
 ## [1.4.1] - 2026-12-24
 
 ### Fixed

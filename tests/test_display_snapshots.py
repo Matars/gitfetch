@@ -69,33 +69,33 @@ GIT_LOG = (
 WEEKS = make_weeks([(i * 7) % 17 if i % 11 else 0 for i in range(371)])
 
 CASES = {
-    "full": ((160, 50), {}, {}),
-    "full_not_spaced": ((160, 50), {}, {"spaced": False}),
-    "full_under_120": ((118, 50), {}, {}),
-    "compact": ((110, 14), {}, {}),
-    "minimal": ((60, 12), {}, {}),
-    "graph_only": ((160, 50), {"graph_only": True}, {}),
-    "no_grid": ((160, 50), {"show_grid": False}, {}),
+    "full": ((160, 50), {}),
+    "full_not_spaced": ((160, 50), {"spaced": False}),
+    "full_under_120": ((118, 50), {}),
+    "compact": ((110, 14), {}),
+    "minimal": ((60, 12), {}),
+    "graph_only": ((160, 50), {"graph_only": True}),
+    "no_grid": ((160, 50), {"show_grid": False}),
     "no_grid_no_sections": (
         (160, 50),
-        {"show_grid": False, "show_pr": False, "show_issues": False}, {}),
-    "no_grid_compact": ((110, 14), {"show_grid": False}, {}),
+        {"show_grid": False, "show_pr": False, "show_issues": False}),
+    "no_grid_compact": ((110, 14), {"show_grid": False}),
     "only_graph_and_prs": (
         (160, 50),
         {"show_account": False, "show_languages": False,
-         "show_achievements": False, "show_issues": False}, {}),
+         "show_achievements": False, "show_issues": False}),
     "custom_size_and_box": (
         (160, 50),
         {"custom_width": 60, "custom_height": 4, "custom_box": "#",
-         "show_date": False}, {}),
-    "timeline_full": ((200, 50), {"graph_timeline": True}, {}),
-    "timeline_compact": ((110, 14), {"graph_timeline": True}, {}),
+         "show_date": False}),
+    "timeline_full": ((200, 50), {"graph_timeline": True}),
+    "timeline_compact": ((110, 14), {"graph_timeline": True}),
     "timeline_compact_alone": (
         (110, 14),
         {"graph_timeline": True, "show_account": False,
-         "show_achievements": False}, {}),
+         "show_achievements": False}),
     "timeline_minimal": (
-        (160, 50), {"graph_timeline": True, "graph_only": True}, {}),
+        (160, 50), {"graph_timeline": True, "graph_only": True}),
 }
 
 
@@ -110,7 +110,7 @@ def _check(name, output):
 @pytest.mark.parametrize("color", [False, True], ids=["plain", "color"])
 @pytest.mark.parametrize("name", CASES)
 def test_layout_snapshot(name, color, config, monkeypatch, capsys):
-    (columns, lines), options, display_options = CASES[name]
+    (columns, lines), options = CASES[name]
     monkeypatch.setenv("COLUMNS", str(columns))
     monkeypatch.setenv("LINES", str(lines))
     options = {"show_date": True, **options}
@@ -119,7 +119,7 @@ def test_layout_snapshot(name, color, config, monkeypatch, capsys):
     monkeypatch.setattr(subprocess, "check_output", lambda *a, **k: GIT_LOG)
 
     formatter = DisplayFormatter(config, **options)
-    formatter.display("octocat", USER, _stats(WEEKS), **display_options)
+    formatter.display(USER, _stats(WEEKS))
 
     _check(f"{name}{'_color' if color else ''}", capsys.readouterr().out)
 
@@ -129,6 +129,5 @@ def test_empty_graph_snapshot(config, monkeypatch, capsys):
     monkeypatch.setenv("LINES", "50")
     monkeypatch.setattr(sys.stdout, "isatty", lambda: False, raising=False)
     formatter = DisplayFormatter(config, show_date=True)
-    formatter.display("octocat", {"login": "octocat"},
-                      {"contribution_graph": []})
+    formatter.display({"login": "octocat"}, {"contribution_graph": []})
     _check("empty_graph", capsys.readouterr().out)

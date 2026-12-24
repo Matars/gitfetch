@@ -35,11 +35,21 @@ Transform your gitfetch display with powerful visual options:
 
 gitfetch automatically adapts to your terminal environment:
 
-- **Full Layout**: Complete information display when you have 120+ columns
-- **Compact Layout**: Side-by-side graph and stats for medium terminals
-- **Minimal Layout**: Clean contribution graph for narrow screens
+- **Wide terminals**: a sidebar next to the graph, pull requests and issues
+- **Narrower terminals**: the graph on top, with the sections in as many columns as fit below it
+- **Short terminals**: fewer pull requests and issues are listed, and then the least important sections are left out
 
-The system intelligently considers both terminal width AND height to deliver the optimal viewing experience, no matter your setup.
+## Live Mode
+
+Keep gitfetch open. It follows the window size and refreshes its data:
+
+```bash
+gitfetch --live
+```
+
+Press `q` to quit and `r` to refresh now. The data is also refreshed every `cache_expiry_minutes`.
+
+To always use live mode, set `live = true` in the [configuration](configuration.md). `gitfetch --once` then still prints once and exits. Use that in your shell's startup file, such as `.zshrc`, or every new terminal waits until you quit gitfetch.
 
 ## Basic Usage
 

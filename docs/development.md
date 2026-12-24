@@ -25,6 +25,26 @@ The rendered layouts are compared with the files in `tests/snapshots/`. After an
 intended visual change, update them with `UPDATE_SNAPSHOTS=1 make test` and
 review the difference.
 
+## Before and After Screenshots
+
+Every pull request that changes what gitfetch looks like shows it before and
+after. This compares your changes with `main` in three terminal sizes, using a
+made-up profile. It needs Chrome, Chromium, Brave or Edge, and doesn't run on
+Windows:
+
+```bash
+pip install -e ".[dev]"
+python scripts/screenshots.py
+```
+
+Drag the images from the `screenshots` folder into the pull request. Use
+`--size 80x24` for other sizes, and put options for gitfetch after `--`.
+Maintainers can add `--publish 84` to upload the images for pull request 84 and
+get the Markdown for its description.
+
+For changes to live mode, `python scripts/live_video.py` records a GIF of it
+while the window is resized. This also needs ffmpeg.
+
 ## Building Binaries
 
 Standalone executables are built automatically on release via GitHub Actions.
@@ -54,7 +74,8 @@ gitfetch/
 │   ├── config.py         # Configuration handling
 │   ├── cache.py          # SQLite caching
 │   ├── fetcher.py        # API data fetching
-│   ├── display.py        # Choosing and assembling the layouts
+│   ├── display.py        # Arranging the sections to fit the window
+│   ├── live.py           # Live mode
 │   ├── graph.py          # Contribution graph
 │   ├── sections.py       # Account, languages, PRs, issues, achievements
 │   ├── timeline.py       # Git history for --graph-timeline
@@ -64,6 +85,7 @@ gitfetch/
 │   ├── stats.py          # Streak, total and language calculations
 │   └── text_patterns.py  # ASCII art patterns
 ├── tests/                # Unit tests
+├── scripts/              # Screenshots and recordings
 ├── docs/                 # Documentation site
 ├── run.py                # PyInstaller entry point
 ├── pyproject.toml        # Project configuration

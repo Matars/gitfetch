@@ -47,6 +47,25 @@ def truncate_text(text: str, max_width: int) -> str:
     return truncated + ellipsis
 
 
+def clip(line: str, width: int) -> str:
+    """Cut off a line that may contain colors at width columns."""
+    if display_width(line) <= width:
+        return line
+
+    result = ''
+    # Even parts are text and odd parts are color codes
+    for index, part in enumerate(re.split(f'({ANSI_PATTERN.pattern})', line)):
+        if index % 2:
+            result += part
+            continue
+        room = width - display_width(result)
+        if display_width(part) > room:
+            result += truncate_text(part, room) if room > 0 else ''
+            break
+        result += part
+    return result + RESET if ANSI_PATTERN.search(result) else result
+
+
 class Palette:
     """Applies the configured colors, or none if color is disabled."""
 
