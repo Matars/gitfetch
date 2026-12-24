@@ -266,13 +266,13 @@ Supports GitHub, GitLab, Gitea, and Sourcehut.""",
     visibility_group.add_argument(
         "--no-issues",
         action="store_true",
-        help="Hide issues section"
+        help="Hide issues in the active repos"
     )
 
     visibility_group.add_argument(
         "--no-pr",
         action="store_true",
-        help="Hide pull requests section"
+        help="Hide pull requests in the active repos"
     )
 
     visibility_group.add_argument(

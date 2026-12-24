@@ -11,6 +11,7 @@ from .terminal import (ANSI_PATTERN, Palette, display_width,
                        max_display_width, truncate_text)
 
 BAR_WIDTH = 24
+MIN_NAME_WIDTH = 8
 
 # Contributions needed for a milestone, with its icon, color and label
 MILESTONES = [
@@ -80,24 +81,40 @@ class Sections:
                          f"{percentage:5.1f}%")
         return lines
 
-    def pull_requests(self, stats: Dict[str, Any],
-                      max_items: int = 3) -> list:
-        """Return the open pull requests that involve the user."""
-        data = stats.get('pull_requests') or {}
-        return self._dashboard("Pull Requests", {
-            'Awaiting Review': data.get('awaiting_review'),
-            'Your Open PRs': data.get('open'),
-            'Mentions': data.get('mentions'),
-        }, max_items)
+    def active_repos(self, stats: Dict[str, Any], width: int = 80,
+                     max_repos: int = 8, show_issues: bool = True,
+                     show_pull_requests: bool = True) -> list:
+        """Return a table of the repositories the user was active in."""
+        repos = (stats.get('active_repos') or [])[:max_repos]
+        columns = []
+        if show_issues:
+            columns.append(('Issues', 'open_issues'))
+        if show_pull_requests:
+            columns += [('Ready PRs', 'ready_prs'), ('Draft PRs', 'draft_prs')]
+        if not repos or not columns:
+            return []
 
-    def issues(self, stats: Dict[str, Any], max_items: int = 3) -> list:
-        """Return the open issues that involve the user."""
-        data = stats.get('issues') or {}
-        return self._dashboard("Issues", {
-            'Assigned': data.get('assigned'),
-            'Created (open)': data.get('created'),
-            'Mentions': data.get('mentions'),
-        }, max_items)
+        # Shorten the names if needed, so that the numbers stay visible
+        numbers_width = sum(2 + len(title) for title, _ in columns)
+        name_width = max(MIN_NAME_WIDTH, min(
+            width - numbers_width,
+            max(display_width(repo['name']) for repo in repos)))
+
+        lines = self._header("Active Repos")
+        lines.append(" " * name_width + self.palette.apply(
+            "".join(f"  {title}" for title, _ in columns), 'header'))
+        for repo in repos:
+            line = truncate_text(repo['name'], name_width)
+            line += " " * (name_width - display_width(line))
+            for title, key in columns:
+                value = repo[key]
+                number = "?" if value is None else f"{value:,}"
+                number = f"{number:>{len(title)}}"
+                # Make the repositories with something open stand out
+                line += "  " + (number if value else
+                                self.palette.apply(number, 'dim'))
+            lines.append(line)
+        return lines
 
     def achievements(self, weeks: List[Dict[str, Any]]) -> list:
         """Return streaks and the contribution milestone."""
@@ -123,26 +140,6 @@ class Sections:
         for label, entry in zip(labels, entries):
             padding = " " * (width - display_width(label))
             lines.append(f"{label}{padding}  {entry[-1]}")
-        return lines
-
-    def _dashboard(self, title: str, groups: Dict[str, Any],
-                   max_items: int) -> list:
-        """Return a section with a total and some items per group."""
-        lines = self._header(title)
-        width = max(len(label) for label in groups) + 2
-        for label, data in groups.items():
-            data = data or {}
-            heading = self.palette.apply(f"{label + ':':<{width}}", 'header')
-            lines.append(f"{heading} {data.get('total_count', 0)}")
-
-            items = data.get('items', [])[:max_items]
-            if not items and max_items:
-                lines.append("  • None")
-            for item in items:
-                line = f"  • {truncate_text(item.get('title', ''), 24)}"
-                if item.get('repo'):
-                    line += f" ({truncate_text(item['repo'], 16)})"
-                lines.append(line)
         return lines
 
     def _header(self, title: str) -> list:

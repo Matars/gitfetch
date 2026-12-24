@@ -3,10 +3,10 @@
     [32m\[0m  [32m/[0m  [32m\[0m  [32m/[0m  [32m\[0m  [32m/[0m  [32m\[0m  [32m/[0m  [32m\[0m  [32m/[0m  [32m\[0m  [32m/[0m  [32m\[0m  [32m/[0m  [32m\[0m  [32m/[0m  [32m\[0m  [32m/[0m  [32m\[0m  [32m/[0m  [32m\[0m  [32m/[0m  [32m\[0m  [32m/[0m  [32m\[0m  [32m/[0m  [32m\[0m  [32m/[0m  [32m\[0m  [32m/[0m  [32m\[0m  [32m/[0m  [32m\[0m  [32m/[0m  [32m\[0m 
     [32m-[0m**[31m--[0m*[32m-[0m**[31m--[0m*[32m-[0m**[31m--[0m*[32m-[0m**[31m--[0m*[32m-[0m**[31m--[0m*[32m-[0m**[31m--[0m*[32m-[0m**[31m--[0m*[32m-[0m**[31m--[0m*[32m-[0m**[31m--[0m*[32m-[0m**[31m--[0m*[32m-[0m**[31m--[0m*[32m-[0m**[31m--[0m*[32m-[0m**[31m--[0m*[32m-[0m**[31m--[0m*[32m-[0m**[31m--[0m*[32m-[0m**[31m--[0m*[32m-[0m**[31m--[0m*[32m-[0m*
 
-    Octo Cat 猫 - 2,694 contributions this year    ACHIEVEMENTS                 PULL REQUESTS
-    ──────────────────────────────────────────     ────────────                 ─────────────
-    Bio:         Building things with  tentacles   🔥 Current Streak  7 days    Awaiting Review:  0
-    Company:     @github                           ⭐ Best Streak     10 days   Your Open PRs:    12
-    Website:     https://example.com               🏆 Contributions   1k+       Mentions:         1
-    Stars:       444 ⭐                                                         
+    Octo Cat 猫 - 2,694 contributions this year    ACHIEVEMENTS
+    ──────────────────────────────────────────     ────────────
+    Bio:         Building things with  tentacles   🔥 Current Streak  7 days
+    Company:     @github                           ⭐ Best Streak     10 days
+    Website:     https://example.com               🏆 Contributions   1k+
+    Stars:       444 ⭐                            
 

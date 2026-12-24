@@ -13,6 +13,9 @@ import re
 from .stats import calculate_streaks, language_percentages
 
 
+MAX_ACTIVE_REPOS = 8
+
+
 class BaseFetcher(ABC):
     """Abstract base class for git hosting provider fetchers."""
 
@@ -99,6 +102,26 @@ class BaseFetcher(ABC):
             items.extend(batch)
             page += 1
 
+    def _fetch_active_repos(self, user: Any) -> list:
+        """
+        Fetch the repositories a user was active in, most recent first.
+
+        Args:
+            user: What the provider identifies the user by
+
+        Returns:
+            Dictionaries with name, open_issues, ready_prs and draft_prs
+        """
+        return []
+
+    def _fetch_active_repos_or_none(self, user: Any) -> list:
+        """Fetch the active repositories, or nothing if that fails."""
+        try:
+            return self._fetch_active_repos(user)
+        except Exception:
+            # Older servers may not support this. The rest is still useful.
+            return []
+
     @staticmethod
     def _build_contribution_graph_from_git(repo_path: str = ".") -> list:
         """
@@ -159,6 +182,22 @@ class BaseFetcher(ABC):
 
         except Exception:
             return []
+
+
+def _active_repo(name: str, issues: int, pull_requests: int,
+                 drafts: Optional[int]) -> Dict[str, Any]:
+    """
+    Return the entry of a repository in the statistics.
+
+    The numbers of pull requests are None if the drafts are unknown.
+    """
+    return {
+        'name': name,
+        'open_issues': issues,
+        'ready_prs': (None if drafts is None
+                      else max(0, pull_requests - drafts)),
+        'draft_prs': drafts,
+    }
 
 
 class GitHubFetcher(BaseFetcher):
@@ -334,8 +373,7 @@ class GitHubFetcher(BaseFetcher):
             'contribution_graph': contrib_graph,
             # Include current streak so it gets cached and reused by display
             'current_streak': calculate_streaks(contrib_graph)[0],
-            'pull_requests': activity['pull_requests'],
-            'issues': activity['issues'],
+            'active_repos': activity['active_repos'],
         }
 
     def _fetch_repos(self, username: str) -> list:
@@ -371,82 +409,103 @@ class GitHubFetcher(BaseFetcher):
 
         return repos
 
-    # Sections of the dashboard and the GitHub search behind each of them
-    _SEARCHES = {
-        ('pull_requests', 'awaiting_review'): 'is:pr review-requested:{user}',
-        ('pull_requests', 'open'): 'is:pr author:{user}',
-        ('pull_requests', 'mentions'): 'is:pr mentions:{user}',
-        ('issues', 'assigned'): 'is:issue assignee:{user}',
-        ('issues', 'created'): 'is:issue author:{user}',
-        ('issues', 'mentions'): 'is:issue mentions:{user}',
-    }
-
     def _fetch_activity(self, username: str) -> Dict[str, Any]:
         """
-        Fetch the contribution graph, pull requests and issues of a user.
-
-        Everything is requested in a single GraphQL call.
+        Fetch the contribution graph and the active repositories of a user.
 
         Args:
             username: GitHub username
 
         Returns:
-            Dictionary with contribution_graph, pull_requests and issues
+            Dictionary with contribution_graph and active_repos
         """
-        variables = {'login': username}
-        searches = []
-        for i, search in enumerate(self._SEARCHES.values()):
-            variables[f'q{i}'] = (
-                f"is:open {search.format(user=username)}")
-            searches.append(
-                f's{i}: search(type: ISSUE, first: 5, query: $q{i}) '
-                '{ issueCount nodes { ...item } }')
-
-        declarations = ', '.join(f'${name}: String!' for name in variables)
-        fields = 'title url number repository { nameWithOwner }'
+        kinds = ['commit', 'issue', 'pullRequest', 'pullRequestReview']
+        by_repository = ' '.join(
+            f'{kind}ContributionsByRepository(maxRepositories: 100) '
+            '{ ...latest }'.replace('...latest', f"""
+              repository {{ nameWithOwner }}
+              contributions(first: 1, orderBy: {{
+                {'field: OCCURRED_AT, ' if kind == 'commit' else ''}
+                direction: DESC
+              }}) {{ nodes {{ occurredAt }} }}
+            """)
+            for kind in kinds)
         query = f"""
-        query({declarations}) {{
+        query($login: String!) {{
           user(login: $login) {{
             contributionsCollection {{
               contributionCalendar {{
                 weeks {{ contributionDays {{ contributionCount date }} }}
               }}
+              {by_repository}
             }}
           }}
-          {' '.join(searches)}
-        }}
-        fragment item on SearchResultItem {{
-          ... on Issue {{ {fields} }}
-          ... on PullRequest {{ {fields} }}
         }}
         """
-        data = self._graphql(query, variables)
-
         # The user is null for organizations, which have no graph
-        user = data.get('user') or {}
-        activity: Dict[str, Any] = {
-            'contribution_graph': user.get(
-                'contributionsCollection', {}).get(
-                    'contributionCalendar', {}).get('weeks', []),
-            'pull_requests': {},
-            'issues': {},
+        user = self._graphql(query, {'login': username}).get('user') or {}
+        contributions = user.get('contributionsCollection') or {}
+
+        last_active: Dict[str, str] = {}
+        for kind in kinds:
+            for entry in contributions.get(
+                    f'{kind}ContributionsByRepository') or []:
+                name = entry['repository']['nameWithOwner']
+                for node in entry['contributions']['nodes']:
+                    last_active[name] = max(
+                        node['occurredAt'], last_active.get(name, ''))
+        names = sorted(last_active, key=lambda name: last_active[name],
+                       reverse=True)
+
+        return {
+            'contribution_graph': (contributions.get(
+                'contributionCalendar') or {}).get('weeks', []),
+            'active_repos': self._fetch_active_repos(
+                names[:MAX_ACTIVE_REPOS]),
         }
-        for i, (section, name) in enumerate(self._SEARCHES):
-            result = data.get(f's{i}') or {}
-            activity[section][name] = {
-                'total_count': result.get('issueCount', 0),
-                'items': [
-                    {
-                        'title': node.get('title', ''),
-                        'repo': (node.get('repository') or {}).get(
-                            'nameWithOwner', ''),
-                        'url': node.get('url', ''),
-                        'number': node.get('number'),
-                    }
-                    for node in result.get('nodes') or [] if node
-                ],
-            }
-        return activity
+
+    def _fetch_active_repos(self, names: list) -> list:
+        """
+        Fetch the open issues and pull requests of repositories.
+
+        Args:
+            names: Repositories as owner/name
+
+        Returns:
+            Dictionaries with name, open_issues, ready_prs and draft_prs
+        """
+        if not names:
+            return []
+
+        variables = {}
+        fields = []
+        for i, full_name in enumerate(names):
+            owner, name = full_name.split('/')
+            variables.update({
+                f'owner{i}': owner, f'name{i}': name,
+                f'drafts{i}': f'repo:{full_name} is:pr is:open draft:true'})
+            fields.append(f"""
+              repo{i}: repository(owner: $owner{i}, name: $name{i}) {{
+                issues(states: OPEN) {{ totalCount }}
+                pullRequests(states: OPEN) {{ totalCount }}
+              }}
+              drafts{i}: search(type: ISSUE, query: $drafts{i}) {{
+                issueCount
+              }}
+            """)
+        declarations = ', '.join(f'${name}: String!' for name in variables)
+        data = self._graphql(
+            f"query({declarations}) {{ {' '.join(fields)} }}", variables)
+
+        repos = []
+        for i, name in enumerate(names):
+            repo = data.get(f'repo{i}')
+            if repo:
+                repos.append(_active_repo(
+                    name, repo['issues']['totalCount'],
+                    repo['pullRequests']['totalCount'],
+                    (data.get(f'drafts{i}') or {}).get('issueCount', 0)))
+        return repos
 
     def _graphql(self, query: str, variables: Dict[str, str]) -> Dict[str, Any]:
         """
@@ -527,17 +586,18 @@ class GitLabFetcher(BaseFetcher):
         except (subprocess.TimeoutExpired, json.JSONDecodeError, KeyError):
             raise Exception("Could not determine authenticated user")
 
-    def _api_request(self, endpoint: str) -> Any:
+    def _api_request(self, endpoint: str, *options: str) -> Any:
         """
         Make API request to GitLab.
 
         Args:
             endpoint: API endpoint
+            options: More options for glab api
 
         Returns:
             Parsed JSON response
         """
-        cmd = ['glab', 'api', endpoint]
+        cmd = ['glab', 'api', endpoint, *options]
         try:
             result = subprocess.run(
                 cmd,
@@ -602,9 +662,41 @@ class GitLabFetcher(BaseFetcher):
             # The project list does not include languages
             'languages': {},
             'contribution_graph': [],  # Not available
-            'pull_requests': {'open': 0, 'awaiting_review': 0, 'mentions': 0},
-            'issues': {'assigned': 0, 'created': 0, 'mentions': 0},
+            'active_repos': self._fetch_active_repos_or_none(user_id),
         }
+
+
+    def _fetch_active_repos(self, user: Any) -> list:
+        """Fetch the projects of the user's last 100 events."""
+        events = self._api_request(f'/users/{user}/events?per_page=100')
+        # Without duplicates, in the order of the events
+        ids = list(dict.fromkeys(
+            f"gid://gitlab/Project/{event['project_id']}"
+            for event in events if event.get('project_id')))
+        if not ids:
+            return []
+
+        ids = ids[:MAX_ACTIVE_REPOS]
+        query = f"""query {{ projects(ids: {json.dumps(ids)}) {{ nodes {{
+            id fullPath
+            issues(state: opened) {{ count }}
+            open: mergeRequests(state: opened) {{ count }}
+            drafts: mergeRequests(state: opened, draft: true) {{ count }}
+        }} }} }}"""
+        response = self._api_request('graphql', '-f', f'query={query}')
+        projects = {node['id']: node
+                    for node in response['data']['projects']['nodes']}
+
+        def count(project: dict, field: str) -> int:
+            # The field is null if the project has it turned off
+            return (project[field] or {}).get('count', 0)
+
+        return [
+            _active_repo(projects[i]['fullPath'],
+                         count(projects[i], 'issues'),
+                         count(projects[i], 'open'),
+                         count(projects[i], 'drafts'))
+            for i in ids if i in projects]
 
 
 class GiteaFetcher(BaseFetcher):
@@ -701,16 +793,48 @@ class GiteaFetcher(BaseFetcher):
         languages = language_percentages(
             repo.get('language') for repo in repos)
 
-        # Gitea doesn't have contribution graphs or PR/issue stats like GitHub
+        # Gitea doesn't have contribution graphs like GitHub
         return {
             'total_stars': total_stars,
             'total_forks': total_forks,
             'total_repos': len(repos),
             'languages': languages,
             'contribution_graph': [],  # Not available
-            'pull_requests': {'open': 0, 'awaiting_review': 0, 'mentions': 0},
-            'issues': {'assigned': 0, 'created': 0, 'mentions': 0},
+            'active_repos': self._fetch_active_repos_or_none(username),
         }
+
+
+    def _fetch_active_repos(self, user: Any) -> list:
+        """Fetch the repositories of the user's last 50 activities."""
+        activities = self._api_request(
+            f'/users/{user}/activities/feeds?only-performed-by=true&limit=50')
+        repos: Dict[str, Any] = {}
+        for activity in activities:
+            repo = activity.get('repo')  # Null if it was deleted
+            if repo:
+                repos.setdefault(repo['full_name'], repo)
+
+        def with_drafts(repo: dict) -> dict:
+            count = repo.get('open_pr_counter', 0)
+            drafts: Optional[int] = 0
+            if count:
+                try:
+                    # Much faster than /pulls, which includes the branches
+                    pulls = self._fetch_all_pages(
+                        f"/repos/{repo['full_name']}/issues",
+                        'type=pulls&state=open&limit=50')
+                    count = len(pulls)
+                    drafts = sum(bool((pull.get('pull_request') or {})
+                                      .get('draft')) for pull in pulls)
+                except Exception:
+                    drafts = None
+            return _active_repo(repo['full_name'],
+                                repo.get('open_issues_count', 0),
+                                count, drafts)
+
+        with ThreadPoolExecutor(max_workers=MAX_ACTIVE_REPOS) as executor:
+            return list(executor.map(
+                with_drafts, list(repos.values())[:MAX_ACTIVE_REPOS]))
 
 
 class SourcehutFetcher(BaseFetcher):
@@ -819,8 +943,6 @@ class SourcehutFetcher(BaseFetcher):
                 'total_repos': 0,
                 'languages': {},
                 'contribution_graph': [],
-                'pull_requests': {'open': 0, 'awaiting_review': 0, 'mentions': 0},
-                'issues': {'assigned': 0, 'created': 0, 'mentions': 0},
             }
 
         import requests
@@ -954,8 +1076,6 @@ class SourcehutFetcher(BaseFetcher):
             'languages': languages,
             'contribution_graph': contrib_graph,
             'current_streak': current_streak,
-            'pull_requests': {'open': 0, 'awaiting_review': 0, 'mentions': 0},
-            'issues': {'assigned': 0, 'created': 0, 'mentions': 0},
         }
 
     @staticmethod

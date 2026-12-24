@@ -29,14 +29,30 @@ class FakeGh:
         return subprocess.CompletedProcess(cmd, code, out, self.stderr)
 
 
-def _activity(weeks, counts):
-    item = {"title": "T", "url": "u", "number": 1,
-            "repository": {"nameWithOwner": "o/r"}}
-    data = {f"s{i}": {"issueCount": count, "nodes": [item] * min(count, 5)}
-            for i, count in enumerate(counts)}
-    data["user"] = {"contributionsCollection": {
-        "contributionCalendar": {"weeks": weeks}}}
-    return data
+def _by_repository(*entries):
+    return [{"repository": {"nameWithOwner": name},
+             "contributions": {"nodes": [{"occurredAt": time}]}}
+            for name, time in entries]
+
+
+def _activity(weeks, issues=0, pull_requests=0, drafts=0):
+    """Answers for both GraphQL queries in one."""
+    return {
+        "user": {"contributionsCollection": {
+            "contributionCalendar": {"weeks": weeks},
+            "commitContributionsByRepository": _by_repository(
+                ("o/old", "2025-01-01"), ("o/both", "2025-02-01")),
+            "pullRequestContributionsByRepository": _by_repository(
+                ("o/both", "2025-06-01"), ("o/hidden", "2025-05-01")),
+        }},
+        "repo0": {"issues": {"totalCount": issues},
+                  "pullRequests": {"totalCount": pull_requests}},
+        "drafts0": {"issueCount": drafts},
+        "repo1": None,  # Not accessible
+        "repo2": {"issues": {"totalCount": 0},
+                  "pullRequests": {"totalCount": 0}},
+        "drafts2": None,
+    }
 
 
 def test_github_stats(monkeypatch):
@@ -44,7 +60,7 @@ def test_github_stats(monkeypatch):
     gh = FakeGh(
         repos=[{"stargazers_count": 3, "forks_count": 1, "language": "Go"},
                {"stargazers_count": 4, "forks_count": 0, "language": None}],
-        graphql={"data": _activity(weeks, [0, 12, 1, 97, 0, 2])})
+        graphql={"data": _activity(weeks, 97, 12, 5)})
     monkeypatch.setattr(subprocess, "run", gh)
 
     stats = GitHubFetcher().fetch_user_stats("octocat")
@@ -54,26 +70,19 @@ def test_github_stats(monkeypatch):
     assert stats["languages"] == {"Go": 100.0}
     assert stats["contribution_graph"] == weeks
     assert stats["current_streak"] == 2
-    # Real totals, not the number of items that were fetched
-    assert stats["pull_requests"]["open"]["total_count"] == 12
-    assert len(stats["pull_requests"]["open"]["items"]) == 5
-    assert stats["issues"]["assigned"]["total_count"] == 97
-    assert stats["issues"]["mentions"]["items"][0] == {
-        "title": "T", "url": "u", "number": 1, "repo": "o/r"}
+    # Most recent first, each repository once
+    assert stats["active_repos"] == [
+        {"name": "o/both", "open_issues": 97, "ready_prs": 7, "draft_prs": 5},
+        {"name": "o/old", "open_issues": 0, "ready_prs": 0, "draft_prs": 0}]
 
 
-def test_github_partial_errors_keep_the_data(monkeypatch):
-    data = _activity([], [1, 0, 0, 0, 0, 0])
-    data["user"] = None  # what GitHub returns for an organization
-    data["s1"] = None
+def test_github_organizations_have_no_activity(monkeypatch):
     monkeypatch.setattr(subprocess, "run", FakeGh(
-        graphql={"data": data, "errors": [{}]}, stderr="gh: some error"))
+        graphql={"data": {"user": None, "x": 1}, "errors": [{}]},
+        stderr="gh: Could not resolve to a User"))
 
-    activity = GitHubFetcher()._fetch_activity("some-org")
-
-    assert activity["contribution_graph"] == []
-    assert activity["pull_requests"]["awaiting_review"]["total_count"] == 1
-    assert activity["pull_requests"]["open"]["total_count"] == 0
+    assert GitHubFetcher()._fetch_activity("some-org") == {
+        "contribution_graph": [], "active_repos": []}
 
 
 def test_github_failure_is_reported(monkeypatch):
@@ -120,15 +129,77 @@ def test_gitea_reads_all_pages_and_uses_percentages(monkeypatch):
     assert requested[0] == "/users/me/repos?page=1&limit=50"
 
 
-def test_github_fetches_everything_with_three_commands(monkeypatch):
-    gh = FakeGh(graphql={"data": _activity([], [0] * 6)})
+def test_gitlab_active_repos(monkeypatch):
+    fetcher = GitLabFetcher()
+
+    def request(endpoint, *options):
+        if endpoint != "graphql":
+            assert endpoint.startswith("/users/7/events")
+            return [{"project_id": 2}, {"project_id": None},
+                    {"project_id": 1}, {"project_id": 2}, {"project_id": 3}]
+        # Not in the requested order, and without the inaccessible project 3
+        return {"data": {"projects": {"nodes": [
+            {"id": "gid://gitlab/Project/1", "fullPath": "a/one",
+             "issues": None, "open": {"count": 0}, "drafts": {"count": 0}},
+            {"id": "gid://gitlab/Project/2", "fullPath": "a/two",
+             "issues": {"count": 4}, "open": {"count": 3},
+             "drafts": {"count": 1}}]}}}
+    monkeypatch.setattr(fetcher, "_api_request", request)
+
+    assert fetcher._fetch_active_repos(7) == [
+        {"name": "a/two", "open_issues": 4, "ready_prs": 2, "draft_prs": 1},
+        {"name": "a/one", "open_issues": 0, "ready_prs": 0, "draft_prs": 0}]
+
+
+def test_gitea_active_repos(monkeypatch):
+    fetcher = GiteaFetcher("https://codeberg.org", "t")
+
+    def repo(name, issues, pulls):
+        return {"repo": {"full_name": name, "open_issues_count": issues,
+                         "open_pr_counter": pulls}}
+
+    def request(endpoint):
+        if "/activities/" in endpoint:
+            return [repo("a/one", 5, 2), {"repo": None}, repo("a/one", 5, 2),
+                    repo("a/slow", 1, 9), repo("a/quiet", 0, 0)]
+        if "a/slow" in endpoint:
+            raise Exception("timed out")
+        assert "/repos/a/one/issues?" in endpoint
+        return [{"pull_request": {"draft": True}},
+                {"pull_request": {"draft": False}}
+                ] if "page=1&" in endpoint else []
+    monkeypatch.setattr(fetcher, "_api_request", request)
+
+    assert fetcher._fetch_active_repos("me") == [
+        {"name": "a/one", "open_issues": 5, "ready_prs": 1, "draft_prs": 1},
+        {"name": "a/slow", "open_issues": 1, "ready_prs": None,
+         "draft_prs": None},
+        {"name": "a/quiet", "open_issues": 0, "ready_prs": 0, "draft_prs": 0}]
+
+
+@pytest.mark.parametrize("fetcher", [
+    GitLabFetcher(), GiteaFetcher("https://codeberg.org", "t")])
+def test_statistics_work_without_active_repos(monkeypatch, fetcher):
+    def request(endpoint, *options):
+        if "events" in endpoint or "activities" in endpoint:
+            raise Exception("404")
+        return []
+    monkeypatch.setattr(fetcher, "_api_request", request)
+
+    stats = fetcher.fetch_user_stats("me", {"id": 7})
+
+    assert stats["active_repos"] == []
+
+
+def test_github_fetches_everything_with_four_commands(monkeypatch):
+    gh = FakeGh(graphql={"data": _activity([])})
     monkeypatch.setattr(subprocess, "run", gh)
 
     user_data, stats = GitHubFetcher().fetch_all("octocat")
 
     assert user_data == {"login": "octocat"}
     assert stats["total_repos"] == 0
-    assert len(gh.commands) == 3
+    assert len(gh.commands) == 4
 
 
 def test_github_explains_a_missing_gh(monkeypatch):

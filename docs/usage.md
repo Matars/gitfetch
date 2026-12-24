@@ -14,7 +14,7 @@ gitfetch brings the magic of neofetch to your git hosting platforms, displaying 
 - **Comprehensive statistics** from GitHub, GitLab, Gitea, Forgejo, Codeberg, and Sourcehut
 - **Smart SQLite-based caching** system for lightning-fast subsequent runs
 - **Cross-platform support** (macOS, Linux, and Windows) - works wherever you code
-- **View active pull requests and issues** - stay on top of your contributions
+- **View your active repositories** - see their open issues and pull requests, ready and draft
 - **Display commit streak information** - track your coding momentum
 - **Local repository analysis** - show contribution graphs from your local `.git`
 - **Git timeline view** - visualize commit history over time
@@ -35,9 +35,9 @@ Transform your gitfetch display with powerful visual options:
 
 gitfetch automatically adapts to your terminal environment:
 
-- **Wide terminals**: a sidebar next to the graph, pull requests and issues
+- **Wide terminals**: a sidebar next to the graph and your active repositories
 - **Narrower terminals**: the graph on top, with the sections in as many columns as fit below it
-- **Short terminals**: fewer pull requests and issues are listed, and then the least important sections are left out
+- **Short terminals**: fewer repositories are listed, and then the least important sections are left out
 
 ## Live Mode
 
@@ -160,8 +160,8 @@ gitfetch --no-date              # Hide month/date labels
 gitfetch --graph-only           # Show only contribution graph
 gitfetch --no-achievements      # Hide achievements
 gitfetch --no-languages         # Hide languages
-gitfetch --no-issues            # Hide issues section
-gitfetch --no-pr               # Hide pull requests
+gitfetch --no-issues            # Hide issues in the active repositories
+gitfetch --no-pr               # Hide pull requests in the active repositories
 gitfetch --no-account          # Hide account info
 gitfetch --no-grid             # Hide contribution grid
 ```
