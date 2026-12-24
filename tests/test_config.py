@@ -5,6 +5,7 @@ import pytest
 from gitfetch.config import ConfigManager
 from gitfetch.display import DisplayFormatter
 from gitfetch.providers import ProviderConfig
+from gitfetch.terminal import Palette
 
 posix_only = pytest.mark.skipif(os.name != "posix", reason="POSIX modes")
 
@@ -38,8 +39,8 @@ def test_existing_config_becomes_private(config):
 def test_show_date_from_config(config, value, expected):
     config.config["DEFAULT"]["show_date"] = value
 
-    assert DisplayFormatter(config).show_date is expected
-    assert DisplayFormatter(config, show_date=False).show_date is False
+    assert DisplayFormatter(config).graph.show_date is expected
+    assert DisplayFormatter(config, show_date=False).graph.show_date is False
 
 
 @pytest.mark.parametrize("value, expected", [
@@ -51,10 +52,9 @@ def test_show_date_from_config(config, value, expected):
 ])
 def test_custom_text_color(config, value, expected):
     config.config["COLORS"]["header"] = value
-    formatter = DisplayFormatter(config)
-    formatter.enable_color = True
+    palette = Palette(config.get_ansi_colors(), enabled=True)
 
-    assert formatter._colorize("Hi", "header") == f"{expected}Hi\033[0m"
+    assert palette.apply("Hi", "header") == f"{expected}Hi\033[0m"
 
 
 def test_custom_graph_color_with_comment(config):

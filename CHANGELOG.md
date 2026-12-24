@@ -14,9 +14,12 @@
 - The same username on two providers no longer shares one cache entry
 - Custom text colors work instead of printing their hex code, and may be followed by a comment
 - The `show_date` config option works
+- `--graph-timeline` works when all other sections are hidden
+- Achievements line up in the compact layout with a large `--width`
 
 ### Changed
 - GitHub activity is fetched with one request instead of eight
+- GitHub requests run in parallel, which makes a first run several times faster
 - A failed GitHub request is reported instead of being shown and cached as an empty profile
 
 ## [1.4.0] - 2025-07-05

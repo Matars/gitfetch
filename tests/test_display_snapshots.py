@@ -6,6 +6,8 @@ After an intended visual change, refresh them with:
 """
 
 import os
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -54,6 +56,16 @@ def _stats(weeks):
     }
 
 
+# What `git log --graph --color=always --pretty=format:""` prints
+GIT_LOG = (
+    b'* ""\n'
+    b'\x1b[31m|\x1b[m\x1b[32m\\\x1b[m ""\n'
+    b'\x1b[31m|\x1b[m * ""\n'
+    b'* \x1b[32m|\x1b[m ""\n'
+    b'\x1b[32m|\x1b[m\x1b[32m/\x1b[m ""\n'
+    b'* ""\n'
+) * 30
+
 WEEKS = make_weeks([(i * 7) % 17 if i % 11 else 0 for i in range(371)])
 
 CASES = {
@@ -76,8 +88,14 @@ CASES = {
         (160, 50),
         {"custom_width": 60, "custom_height": 4, "custom_box": "#",
          "show_date": False}, {}),
-    "text": ((160, 50), {"text": "HI YOU"}, {}),
-    "shape": ((160, 50), {"shape": ["kitty", "kitty"]}, {}),
+    "timeline_full": ((200, 50), {"graph_timeline": True}, {}),
+    "timeline_compact": ((110, 14), {"graph_timeline": True}, {}),
+    "timeline_compact_alone": (
+        (110, 14),
+        {"graph_timeline": True, "show_account": False,
+         "show_achievements": False}, {}),
+    "timeline_minimal": (
+        (160, 50), {"graph_timeline": True, "graph_only": True}, {}),
 }
 
 
@@ -97,13 +115,11 @@ def test_layout_snapshot(name, color, config, monkeypatch, capsys):
     monkeypatch.setenv("LINES", str(lines))
     options = {"show_date": True, **options}
 
+    monkeypatch.setattr(sys.stdout, "isatty", lambda: color, raising=False)
+    monkeypatch.setattr(subprocess, "check_output", lambda *a, **k: GIT_LOG)
+
     formatter = DisplayFormatter(config, **options)
-    formatter.enable_color = color
-    weeks = WEEKS
-    if options.get("shape"):
-        weeks = formatter._generate_weeks_from_text_grid(
-            formatter._shape_to_grid(options["shape"]))
-    formatter.display("octocat", USER, _stats(weeks), **display_options)
+    formatter.display("octocat", USER, _stats(WEEKS), **display_options)
 
     _check(f"{name}{'_color' if color else ''}", capsys.readouterr().out)
 
@@ -111,8 +127,8 @@ def test_layout_snapshot(name, color, config, monkeypatch, capsys):
 def test_empty_graph_snapshot(config, monkeypatch, capsys):
     monkeypatch.setenv("COLUMNS", "160")
     monkeypatch.setenv("LINES", "50")
+    monkeypatch.setattr(sys.stdout, "isatty", lambda: False, raising=False)
     formatter = DisplayFormatter(config, show_date=True)
-    formatter.enable_color = False
     formatter.display("octocat", {"login": "octocat"},
                       {"contribution_graph": []})
     _check("empty_graph", capsys.readouterr().out)

@@ -3,10 +3,10 @@ Git data fetcher for various git hosting providers
 """
 
 from abc import ABC, abstractmethod
-from typing import Optional, Dict, Any
+from concurrent.futures import ThreadPoolExecutor
+from typing import Optional, Dict, Any, Tuple
 import subprocess
 import json
-import sys
 import os
 import re
 
@@ -61,6 +61,20 @@ class BaseFetcher(ABC):
             Dictionary containing user statistics
         """
         pass
+
+    def fetch_all(self, username: str) -> Tuple[Dict[str, Any],
+                                                Dict[str, Any]]:
+        """
+        Fetch both the profile and the statistics of a user.
+
+        Args:
+            username: Username to fetch data for
+
+        Returns:
+            Tuple of (user_data, stats)
+        """
+        user_data = self.fetch_user_data(username)
+        return user_data, self.fetch_user_stats(username, user_data)
 
     def _fetch_all_pages(self, endpoint: str, page_size: str) -> list:
         """
@@ -171,32 +185,47 @@ class GitHubFetcher(BaseFetcher):
             env['GH_TOKEN'] = self.token
         return env
 
-    def _check_gh_cli(self) -> None:
-        """Check if GitHub CLI is installed and authenticated."""
+    def _run_gh(self, args: list) -> 'subprocess.CompletedProcess':
+        """
+        Run a gh command.
+
+        Whether gh is logged in is only checked after a failure, because
+        checking takes about as long as a request.
+
+        Args:
+            args: Arguments for gh
+
+        Returns:
+            The finished process, which may have failed
+        """
         try:
             result = subprocess.run(
-                ['gh', 'auth', 'status'],
+                ['gh', *args],
                 capture_output=True,
                 text=True,
-                timeout=5
+                timeout=30,
+                env=self._build_env()
             )
             if result.returncode != 0:
-                print("\n⚠️  GitHub CLI is not authenticated!", file=sys.stderr)
-                print("Please run: gh auth login", file=sys.stderr)
-                print("Then try gitfetch again.\n", file=sys.stderr)
-                sys.exit(1)
+                status = subprocess.run(
+                    ['gh', 'auth', 'status'],
+                    capture_output=True,
+                    text=True,
+                    timeout=5,
+                    env=self._build_env()
+                )
+                if status.returncode != 0:
+                    raise Exception(
+                        "GitHub CLI is not authenticated. "
+                        "Run: gh auth login")
+            return result
         except FileNotFoundError:
-            print("\n❌ GitHub CLI (gh) is not installed!", file=sys.stderr)
-            print("\nInstall it with:", file=sys.stderr)
-            print("  macOS: brew install gh", file=sys.stderr)
-            print("  Linux: See https://github.com/cli/cli#installation",
-                  file=sys.stderr)
-            print("\nThen run: gh auth login", file=sys.stderr)
-            print("And try gitfetch again.\n", file=sys.stderr)
-            sys.exit(1)
+            raise Exception(
+                "GitHub CLI (gh) is not installed. "
+                "See https://github.com/cli/cli#installation, "
+                "then run: gh auth login")
         except subprocess.TimeoutExpired:
-            print("Error: gh CLI command timed out", file=sys.stderr)
-            sys.exit(1)
+            raise Exception("GitHub API request timed out")
 
     def get_authenticated_user(self) -> str:
         """
@@ -245,20 +274,11 @@ class GitHubFetcher(BaseFetcher):
         Returns:
             Parsed JSON response
         """
-        self._check_gh_cli()
+        result = self._run_gh(['api', endpoint, '-X', method])
+        if result.returncode != 0:
+            raise Exception(f"gh api failed: {result.stderr}")
         try:
-            result = subprocess.run(
-                ['gh', 'api', endpoint, '-X', method],
-                capture_output=True,
-                text=True,
-                timeout=30,
-                env=self._build_env()
-            )
-            if result.returncode != 0:
-                raise Exception(f"gh api failed: {result.stderr}")
             return json.loads(result.stdout)
-        except subprocess.TimeoutExpired:
-            raise Exception("GitHub API request timed out")
         except json.JSONDecodeError as e:
             raise Exception(f"Failed to parse GitHub API response: {e}")
 
@@ -272,8 +292,15 @@ class GitHubFetcher(BaseFetcher):
         Returns:
             Dictionary containing user profile data
         """
-        self._check_gh_cli()
         return self._gh_api(f'/users/{username}')
+
+    def fetch_all(self, username: str) -> Tuple[Dict[str, Any],
+                                                Dict[str, Any]]:
+        """Fetch the profile and the statistics at the same time."""
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            user_data = executor.submit(self.fetch_user_data, username)
+            stats = executor.submit(self.fetch_user_stats, username)
+            return user_data.result(), stats.result()
 
     def fetch_user_stats(self, username: str, user_data: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         """
@@ -286,15 +313,17 @@ class GitHubFetcher(BaseFetcher):
         Returns:
             Dictionary containing user statistics
         """
-        self._check_gh_cli()
-        repos = self._fetch_repos(username)
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            pending_repos = executor.submit(self._fetch_repos, username)
+            pending_activity = executor.submit(self._fetch_activity, username)
+            repos = pending_repos.result()
+            activity = pending_activity.result()
 
         total_stars = sum(repo.get('stargazers_count', 0) for repo in repos)
         total_forks = sum(repo.get('forks_count', 0) for repo in repos)
         languages = language_percentages(
             repo.get('language') for repo in repos)
 
-        activity = self._fetch_activity(username)
         contrib_graph = activity['contribution_graph']
 
         return {
@@ -433,19 +462,10 @@ class GitHubFetcher(BaseFetcher):
         Returns:
             The data part of the response
         """
-        cmd = ['gh', 'api', 'graphql', '-f', f'query={query}']
+        args = ['api', 'graphql', '-f', f'query={query}']
         for name, value in variables.items():
-            cmd.extend(['-f', f'{name}={value}'])
-        try:
-            result = subprocess.run(
-                cmd,
-                capture_output=True,
-                text=True,
-                timeout=30,
-                env=self._build_env()
-            )
-        except subprocess.TimeoutExpired:
-            raise Exception("GitHub API request timed out")
+            args.extend(['-f', f'{name}={value}'])
+        result = self._run_gh(args)
 
         try:
             data = json.loads(result.stdout).get('data')
@@ -483,28 +503,6 @@ class GitLabFetcher(BaseFetcher):
         if self.token:
             env['GITLAB_TOKEN'] = self.token
         return env
-
-    def _check_glab_cli(self) -> None:
-        """Check if GitLab CLI is installed and authenticated."""
-        try:
-            result = subprocess.run(
-                ['glab', 'auth', 'status'],
-                capture_output=True,
-                text=True,
-                timeout=5
-            )
-            if result.returncode != 0:
-                print("GitLab CLI not authenticated", file=sys.stderr)
-                print("Please run: glab auth login", file=sys.stderr)
-                sys.exit(1)
-        except FileNotFoundError:
-            print("GitLab CLI (glab) not installed", file=sys.stderr)
-            print("Install: https://gitlab.com/gitlab-org/cli",
-                  file=sys.stderr)
-            sys.exit(1)
-        except subprocess.TimeoutExpired:
-            print("Error: glab CLI timeout", file=sys.stderr)
-            sys.exit(1)
 
     def get_authenticated_user(self) -> str:
         """
@@ -551,6 +549,11 @@ class GitLabFetcher(BaseFetcher):
             if result.returncode != 0:
                 raise Exception(f"API request failed: {result.stderr}")
             return json.loads(result.stdout)
+        except FileNotFoundError:
+            raise Exception(
+                "GitLab CLI (glab) is not installed. "
+                "See https://gitlab.com/gitlab-org/cli, "
+                "then run: glab auth login")
         except subprocess.TimeoutExpired:
             raise Exception("GitLab API request timed out")
         except json.JSONDecodeError as e:
