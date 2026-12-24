@@ -7,6 +7,6 @@
     [38;2;68;71;90m──────────────────────────────────────────[0m     [38;2;68;71;90m────────────[0m                 [38;2;68;71;90m─────────────[0m
     [1mBio:        [0m Building things with  tentacles   [91m🔥[0m Current Streak  7 days    [38;2;118;215;161mAwaiting Review: [0m 0
     [1mCompany:    [0m @github                           [93m⭐[0m Best Streak     10 days   [38;2;118;215;161mYour Open PRs:   [0m 12
-    [1mWebsite:    [0m https://example.com               [96m🎖️[0m Contributions   1k+       [38;2;118;215;161mMentions:        [0m 1
+    [1mWebsite:    [0m https://example.com               [96m🏆[0m Contributions   1k+       [38;2;118;215;161mMentions:        [0m 1
     [1mStars:      [0m 444 ⭐                                                         
 

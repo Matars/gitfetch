@@ -17,5 +17,5 @@
       • 修复一个非常长的中文标… (octocat/hello-w…)      • None                                                ────────────
     Mentions:         1                               Mentions:        0                                      🔥 Current Streak  7 days
       • Ping (octocat/hello-w…)                         • None                                                ⭐ Best Streak     10 days
-                                                                                                              🎖️ Contributions   1k+
+                                                                                                              🏆 Contributions   1k+
 

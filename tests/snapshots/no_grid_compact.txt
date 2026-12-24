@@ -9,5 +9,5 @@
     ────────────                 ─────────────          ──────
     🔥 Current Streak  7 days    Awaiting Review:  0    Assigned:        97
     ⭐ Best Streak     10 days   Your Open PRs:    12   Created (open):  0
-    🎖️ Contributions   1k+       Mentions:         1    Mentions:        0
+    🏆 Contributions   1k+       Mentions:         1    Mentions:        0
 

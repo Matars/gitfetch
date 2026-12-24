@@ -2,7 +2,7 @@
     ──────────────────────────────────────────     ────────────                 ─────────────
     Bio:         Building things with  tentacles   🔥 Current Streak  7 days    Python:      ▰▰▰▰▰▰▰▰▰▰▰▰▱▱▱▱▱▱▱▱▱▱▱▱  50.0%
     Company:     @github                           ⭐ Best Streak     10 days   Jupyter:     ▰▰▰▰▰▰▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱  25.0%
-    Website:     https://example.com               🎖️ Contributions   1k+       Go:          ▰▰▰▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱  12.5%
+    Website:     https://example.com               🏆 Contributions   1k+       Go:          ▰▰▰▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱  12.5%
     Stars:       444 ⭐                                                         Rust:        ▰▰▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱   6.2%
                                                                                 C:           ▰▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱   4.0%
 

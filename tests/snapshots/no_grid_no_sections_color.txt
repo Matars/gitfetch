@@ -2,7 +2,7 @@
     [38;2;68;71;90m──────────────────────────────────────────[0m     [38;2;68;71;90m────────────[0m                 [38;2;68;71;90m─────────────[0m
     [1mBio:        [0m Building things with  tentacles   [91m🔥[0m Current Streak  7 days    [1mPython:     [0m [92m▰▰▰▰▰▰▰▰▰▰▰▰[0m▱▱▱▱▱▱▱▱▱▱▱▱  50.0%
     [1mCompany:    [0m @github                           [93m⭐[0m Best Streak     10 days   [1mJupyter:    [0m [92m▰▰▰▰▰▰[0m▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱  25.0%
-    [1mWebsite:    [0m https://example.com               [96m🎖️[0m Contributions   1k+       [1mGo:         [0m [92m▰▰▰[0m▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱  12.5%
+    [1mWebsite:    [0m https://example.com               [96m🏆[0m Contributions   1k+       [1mGo:         [0m [92m▰▰▰[0m▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱  12.5%
     [1mStars:      [0m 444 ⭐                                                         [1mRust:       [0m [92m▰▰[0m▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱   6.2%
                                                                                 [1mC:          [0m [92m▰[0m▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱▱   4.0%
 
