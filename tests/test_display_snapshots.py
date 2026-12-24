@@ -88,7 +88,6 @@ CASES = {
         (160, 50),
         {"custom_width": 60, "custom_height": 4, "custom_box": "#",
          "show_date": False}, {}),
-    "text": ((160, 50), {"text": "HI YOU"}, {}),
     "timeline_full": ((200, 50), {"graph_timeline": True}, {}),
     "timeline_compact": ((110, 14), {"graph_timeline": True}, {}),
     "timeline_compact_alone": (

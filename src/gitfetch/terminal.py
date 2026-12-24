@@ -2,21 +2,68 @@
 Helpers for writing styled text to a terminal.
 """
 
+import re
+import unicodedata
+from typing import Dict
+
+RESET = '\033[0m'
+ANSI_PATTERN = re.compile(r'\033\[[0-9;]*m')
+
 
 def hex_to_ansi(hex_color: str, background: bool = False) -> str:
-    """Convert hex color to ANSI escape code."""
-    if not hex_color.startswith('#'):
-        return hex_color  # Already ANSI or invalid
-    hex_color = hex_color.lstrip('#')
-    if len(hex_color) != 6:
-        return hex_color
-    try:
-        r = int(hex_color[0:2], 16)
-        g = int(hex_color[2:4], 16)
-        b = int(hex_color[4:6], 16)
-        if background:
-            return f'\033[48;2;{r};{g};{b}m'
-        else:
-            return f'\033[38;2;{r};{g};{b}m'
-    except ValueError:
-        return hex_color
+    """Convert a #RRGGBB color to an ANSI escape code."""
+    red, green, blue = bytes.fromhex(hex_color.lstrip('#'))
+    layer = 48 if background else 38
+    return f'\033[{layer};2;{red};{green};{blue}m'
+
+
+def display_width(text: str) -> int:
+    """Return how many terminal columns the text takes up."""
+    width = 0
+    for char in ANSI_PATTERN.sub('', text):
+        if unicodedata.combining(char):
+            continue
+        # Ambiguous characters count as narrow, as in western fonts
+        width += 2 if unicodedata.east_asian_width(char) in 'FW' else 1
+    return width
+
+
+def max_display_width(lines: list) -> int:
+    """Return the width of the widest line."""
+    return max((display_width(line) for line in lines), default=0)
+
+
+def truncate_text(text: str, max_width: int) -> str:
+    """Shorten the text to max_width columns, ending in an ellipsis."""
+    if display_width(text) <= max_width:
+        return text
+
+    ellipsis = '…'
+    truncated = ''
+    for char in text:
+        if display_width(truncated + char + ellipsis) > max_width:
+            break
+        truncated += char
+    return truncated + ellipsis
+
+
+class Palette:
+    """Applies the configured colors, or none if color is disabled."""
+
+    def __init__(self, ansi_colors: Dict[str, str], enabled: bool):
+        """
+        Initialize the palette.
+
+        Args:
+            ansi_colors: Color names mapped to ANSI codes
+            enabled: Whether to color text at all
+        """
+        self.ansi_colors = ansi_colors
+        self.enabled = enabled
+
+    def apply(self, text: str, color: str) -> str:
+        """Return the text in the named color."""
+        code = self.ansi_colors.get(color)
+        if not text or not code or not self.enabled:
+            return text
+        return f"{code}{text}{self.ansi_colors['reset']}"

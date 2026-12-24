@@ -14,6 +14,7 @@ from .display import DisplayFormatter
 from .cache import CacheManager
 from .config import ConfigManager
 from .providers import ProviderConfig, PROVIDER_ENV_VARS, PROVIDER_DEFAULT_URLS
+from .simulation import grid_to_weeks, shapes_to_grid, text_to_grid
 from . import __version__
 
 
@@ -271,7 +272,6 @@ def main() -> int:
                 custom_width=args.width,
                 custom_height=args.height,
                 graph_timeline=args.graph_timeline,
-                local_mode=True,
             )
             spaced = True
             if args.spaced:
@@ -358,29 +358,23 @@ def main() -> int:
             provider_config.name, provider_config.url, provider_config.token or None
         )
 
-        # Handle custom box character
-        custom_box = args.custom_box
-
-        # --no-date overrides the config
-        show_date = False if args.no_date else None
+        # Months don't line up with a simulated graph
+        hide_date = args.no_date or args.text or args.shape
 
         formatter = DisplayFormatter(
             config_manager,
-            custom_box,
-            show_date,
-            args.graph_only,
-            not args.no_achievements,
-            not args.no_languages,
-            not args.no_issues,
-            not args.no_pr,
-            not args.no_account,
-            not args.no_grid,
-            args.width,
-            args.height,
-            args.graph_timeline,
-            args.local,
-            args.shape,
-            args.text,
+            custom_box=args.custom_box,
+            show_date=False if hide_date else None,
+            graph_only=args.graph_only,
+            show_achievements=not args.no_achievements,
+            show_languages=not args.no_languages,
+            show_issues=not args.no_issues,
+            show_pr=not args.no_pr,
+            show_account=not args.no_account,
+            show_grid=not args.no_grid,
+            custom_width=args.width,
+            custom_height=args.height,
+            graph_timeline=args.graph_timeline,
         )
         if args.spaced:
             spaced = True
@@ -398,15 +392,9 @@ def main() -> int:
                 return 1
 
             try:
-                if args.text:
-                    # Build a fake contribution_graph from the text
-                    text_grid = formatter._text_to_grid(args.text)
-                    weeks = formatter._generate_weeks_from_text_grid(text_grid)
-                else:  # args.shape
-                    # Use the predefined shape pattern (shape may be a list)
-                    shape_grid = formatter._shape_to_grid(args.shape)
-                    weeks = formatter._generate_weeks_from_text_grid(
-                        shape_grid)
+                grid = (text_to_grid(args.text) if args.text
+                        else shapes_to_grid(args.shape))
+                weeks = grid_to_weeks(grid)
             except Exception as e:
                 print(f"Error generating graph: {e}", file=sys.stderr)
                 return 1

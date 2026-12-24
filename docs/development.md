@@ -21,6 +21,10 @@ make dev      # Install in development mode (editable install)
 make test     # Run tests with pytest
 ```
 
+The rendered layouts are compared with the files in `tests/snapshots/`. After an
+intended visual change, update them with `UPDATE_SNAPSHOTS=1 make test` and
+review the difference.
+
 ## Building Binaries
 
 Standalone executables are built automatically on release via GitHub Actions.
@@ -50,7 +54,12 @@ gitfetch/
 │   ├── config.py         # Configuration handling
 │   ├── cache.py          # SQLite caching
 │   ├── fetcher.py        # API data fetching
-│   ├── display.py        # Terminal display logic
+│   ├── display.py        # Choosing and assembling the layouts
+│   ├── graph.py          # Contribution graph
+│   ├── sections.py       # Account, languages, PRs, issues, achievements
+│   ├── timeline.py       # Git history for --graph-timeline
+│   ├── simulation.py     # Graphs for --text and --shape
+│   ├── terminal.py       # Colors and text width
 │   ├── providers.py      # Provider definitions
 │   ├── stats.py          # Streak, total and language calculations
 │   └── text_patterns.py  # ASCII art patterns
