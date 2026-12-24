@@ -1,6 +1,5 @@
     No contribution data yet                  octocat - 0 contributions this year
                                               ───────────────────────────────────
-                                              
     PULL REQUESTS         ISSUES              
     ─────────────         ──────              
     Awaiting Review:  0   Assigned:        0  

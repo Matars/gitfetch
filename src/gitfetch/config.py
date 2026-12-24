@@ -273,6 +273,16 @@ class ConfigManager:
         value = self.config.get('DEFAULT', 'show_date', fallback='true')
         return value.strip().lower() not in {'false', 'no', 'off', '0'}
 
+    def get_live(self) -> bool:
+        """
+        Get whether gitfetch stays open instead of printing once.
+
+        Returns:
+            True if live is turned on in the config, False otherwise
+        """
+        value = self.config.get('DEFAULT', 'live', fallback='false')
+        return value.strip().lower() in ('true', '1', 'yes', 'on')
+
     def get_custom_box(self) -> Optional[str]:
         """
         Get the custom box character from config.
@@ -419,6 +429,10 @@ class ConfigManager:
                                         fallback='true')
             if show_date != 'true':  # Only write if it's not the default
                 f.write(f"show_date = {show_date}\n")
+
+            live = self.config.get('DEFAULT', 'live', fallback='')
+            if live:
+                f.write(f"live = {live}\n")
 
             f.write("\n")
 

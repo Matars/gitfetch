@@ -54,7 +54,8 @@ gitfetch/
 │   ├── config.py         # Configuration handling
 │   ├── cache.py          # SQLite caching
 │   ├── fetcher.py        # API data fetching
-│   ├── display.py        # Choosing and assembling the layouts
+│   ├── display.py        # Arranging the sections to fit the window
+│   ├── live.py           # Live mode
 │   ├── graph.py          # Contribution graph
 │   ├── sections.py       # Account, languages, PRs, issues, achievements
 │   ├── timeline.py       # Git history for --graph-timeline

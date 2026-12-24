@@ -1,9 +1,12 @@
-    Dec Jan  Feb     Mar       Apr     May     Jun    Octo Cat 猫 - 2,694 contributions this year
-    ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■   
-    ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■   ACHIEVEMENTS
-    ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■   ────────────
-    ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■   🔥 Current Streak  7 days
-    ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■   ⭐ Best Streak     10 days
-    ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■   🎖️ Contributions   1k+
-    ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■ ■   
+                                                                                                            
+        *[32m-[0m    *[32m-[0m    *[32m-[0m    *[32m-[0m    *[32m-[0m    *[32m-[0m    *[32m-[0m    *[32m-[0m    *[32m-[0m    *[32m-[0m    *[32m-[0m    *[32m-[0m    *[32m-[0m    *[32m-[0m    *[32m-[0m    *[32m-[0m    *[32m-[0m  
+    [32m\[0m  [32m/[0m  [32m\[0m  [32m/[0m  [32m\[0m  [32m/[0m  [32m\[0m  [32m/[0m  [32m\[0m  [32m/[0m  [32m\[0m  [32m/[0m  [32m\[0m  [32m/[0m  [32m\[0m  [32m/[0m  [32m\[0m  [32m/[0m  [32m\[0m  [32m/[0m  [32m\[0m  [32m/[0m  [32m\[0m  [32m/[0m  [32m\[0m  [32m/[0m  [32m\[0m  [32m/[0m  [32m\[0m  [32m/[0m  [32m\[0m  [32m/[0m  [32m\[0m  [32m/[0m  [32m\[0m 
+    [32m-[0m**[31m--[0m*[32m-[0m**[31m--[0m*[32m-[0m**[31m--[0m*[32m-[0m**[31m--[0m*[32m-[0m**[31m--[0m*[32m-[0m**[31m--[0m*[32m-[0m**[31m--[0m*[32m-[0m**[31m--[0m*[32m-[0m**[31m--[0m*[32m-[0m**[31m--[0m*[32m-[0m**[31m--[0m*[32m-[0m**[31m--[0m*[32m-[0m**[31m--[0m*[32m-[0m**[31m--[0m*[32m-[0m**[31m--[0m*[32m-[0m**[31m--[0m*[32m-[0m**[31m--[0m*[32m-[0m*
+
+    Octo Cat 猫 - 2,694 contributions this year    ACHIEVEMENTS                 PULL REQUESTS
+    ──────────────────────────────────────────     ────────────                 ─────────────
+    Bio:         Building things with  tentacles   🔥 Current Streak  7 days    Awaiting Review:  0
+    Company:     @github                           ⭐ Best Streak     10 days   Your Open PRs:    12
+    Website:     https://example.com               🎖️ Contributions   1k+       Mentions:         1
+    Stars:       444 ⭐                                                         
 

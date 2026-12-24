@@ -7,7 +7,6 @@ from typing import Any, Dict, List, Optional
 
 from .terminal import RESET, Palette, hex_to_ansi
 
-MARGIN = "    "
 MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun",
           "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
@@ -48,14 +47,14 @@ class ContributionGraph:
         """
         if not weeks:
             message = self.palette.apply("No contribution data yet", 'muted')
-            return [f"{MARGIN}{message}", ""]
+            return [message]
 
         weeks = weeks[-self._max_weeks(width):]
         lines = []
 
         if self.show_date:
             month_line = self._month_line(weeks)
-            if month_line.strip():
+            if month_line:
                 lines.append(month_line)
 
         for weekday in range(self.height):
@@ -65,14 +64,14 @@ class ContributionGraph:
                 day = days[weekday] if weekday < len(days) else {}
                 blocks.append(
                     self._block(day.get('contributionCount', 0), spaced))
-            lines.append(f"{MARGIN}{''.join(blocks)}")
+            lines.append(''.join(blocks))
 
         return lines
 
     @staticmethod
     def _max_weeks(width: int) -> int:
         """Return how many weeks fit, each being 2 columns wide."""
-        return min(52, max(13, (width - len(MARGIN)) // 2))
+        return min(52, max(1, width // 2))
 
     def _block(self, count: int, spaced: bool) -> str:
         """Return the block for one day, which is 2 columns wide."""
@@ -99,7 +98,7 @@ class ContributionGraph:
                 line += " " * max(1, (index + 1) * 2 - len(line) - len(name))
                 line += name
             previous = month
-        return f"{MARGIN}{line}"
+        return line
 
 
 def _level(count: int) -> str:
