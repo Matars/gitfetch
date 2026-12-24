@@ -37,8 +37,7 @@ def _background_refresh_cache_subprocess(username: str) -> None:
             provider_config.name, provider_config.url, provider_config.token or None
         )
 
-        fresh_user_data = fetcher.fetch_user_data(username)
-        fresh_stats = fetcher.fetch_user_stats(username, fresh_user_data)
+        fresh_user_data, fresh_stats = fetcher.fetch_all(username)
         cache_manager.cache_user_data(username, fresh_user_data, fresh_stats)
     except Exception:
         # Silent fail - this is background refresh
@@ -523,8 +522,7 @@ def main() -> int:
                 # No cache at all so fall through to fresh fetch
 
             # Either no_cache or no valid cache so just fetch fresh data
-            user_data = fetcher.fetch_user_data(username)
-            stats = fetcher.fetch_user_stats(username, user_data)
+            user_data, stats = fetcher.fetch_all(username)
             cache_manager.cache_user_data(username, user_data, stats)
 
             # Display the results

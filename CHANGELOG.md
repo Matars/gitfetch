@@ -16,6 +16,7 @@
 
 ### Changed
 - GitHub activity is fetched with one request instead of eight
+- GitHub requests run in parallel, which makes a first run several times faster
 - A failed GitHub request is reported instead of being shown and cached as an empty profile
 
 ## [1.4.0] - 2025-07-05

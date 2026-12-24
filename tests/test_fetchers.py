@@ -118,3 +118,32 @@ def test_gitea_reads_all_pages_and_uses_percentages(monkeypatch):
     assert stats["total_stars"] == 4
     assert stats["languages"] == {"Go": 75.0, "C": 25.0}
     assert requested[0] == "/users/me/repos?page=1&limit=50"
+
+
+def test_github_fetches_everything_with_three_commands(monkeypatch):
+    gh = FakeGh(graphql={"data": _activity([], [0] * 6)})
+    monkeypatch.setattr(subprocess, "run", gh)
+
+    user_data, stats = GitHubFetcher().fetch_all("octocat")
+
+    assert user_data == {"login": "octocat"}
+    assert stats["total_repos"] == 0
+    assert len(gh.commands) == 3
+
+
+def test_github_explains_a_missing_gh(monkeypatch):
+    def run(cmd, **kwargs):
+        raise FileNotFoundError(cmd[0])
+    monkeypatch.setattr(subprocess, "run", run)
+
+    with pytest.raises(Exception, match="not installed"):
+        GitHubFetcher().fetch_all("octocat")
+
+
+def test_github_explains_a_missing_login(monkeypatch):
+    monkeypatch.setattr(
+        subprocess, "run",
+        lambda cmd, **kwargs: subprocess.CompletedProcess(cmd, 4, "", "no"))
+
+    with pytest.raises(Exception, match="gh auth login"):
+        GitHubFetcher().fetch_all("octocat")
