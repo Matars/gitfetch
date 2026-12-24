@@ -76,8 +76,8 @@ make dev
 
 ## Supported Platforms
 
-- **GitHub** - Uses GitHub CLI (gh) or personal access token
-- **GitLab** - Uses GitLab CLI (glab) or personal access token
+- **GitHub** - Uses GitHub CLI (gh)
+- **GitLab** - Uses GitLab CLI (glab)
 - **Gitea/Forgejo/Codeberg** - Uses personal access tokens
 - **Sourcehut** - Uses personal access tokens
 

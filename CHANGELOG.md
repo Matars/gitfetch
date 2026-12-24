@@ -2,11 +2,20 @@
 
 ## [Unreleased]
 
-### Added
-
 ### Fixed
+- Pull request and issue counts no longer stop at 5
+- Standalone binaries refresh their cache in the background and report their version
+- The config file, which can contain access tokens, is now readable only by you
+- The update notice no longer suggests `pip install gitfetch`, which installs an unrelated project
+- The current streak no longer drops to 0 before your first contribution of the day
+- GitLab no longer shows an "Unknown" language, and Gitea languages are shown as percentages
+- GitLab and Gitea statistics include all repositories instead of only the first page
+- The same username on two providers no longer shares one cache entry
+- The `show_date` config option works
 
 ### Changed
+- GitHub activity is fetched with one request instead of eight
+- A failed GitHub request is reported instead of being shown and cached as an empty profile
 
 ## [1.4.0] - 2025-07-05
 

@@ -15,6 +15,7 @@
       • A much longer title tha… (octocat/hello-w…)   Created (open):  0            
       • 修复一个非常长的中文标… (octocat/hello-w…)      • None                      ACHIEVEMENTS
     Mentions:         1                               Mentions:        0            ────────────
-      • Ping (octocat/hello-w…)                         • None                      ⭐ Best Streak    13 days
-                                                                                    🏆 Contributions  100+
+      • Ping (octocat/hello-w…)                         • None                      🔥 Current Streak  1 day
+                                                                                    ⭐ Best Streak     13 days
+                                                                                    🏆 Contributions   100+
 

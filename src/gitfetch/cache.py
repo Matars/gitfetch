@@ -13,7 +13,8 @@ class CacheManager:
     """Manages local caching of GitHub data using SQLite."""
 
     def __init__(self, cache_expiry_minutes: int = 15,
-                 cache_dir: Optional[Path] = None):
+                 cache_dir: Optional[Path] = None,
+                 namespace: str = ''):
         """
         Initialize the cache manager.
 
@@ -21,7 +22,10 @@ class CacheManager:
             cache_expiry_minutes: Minutes before cache expires (default: 15)
             cache_dir: Directory to store cache files
                 (default: ~/.local/share/gitfetch)
+            namespace: Keeps entries apart that share a username, such as
+                accounts on different providers
         """
+        self.namespace = namespace
         self.cache_expiry_minutes = cache_expiry_minutes
         self.CACHE_DIR = cache_dir or (
             Path.home() / ".local" / "share" / "gitfetch")
@@ -51,6 +55,10 @@ class CacheManager:
         )
         conn.commit()
         conn.close()
+
+    def _key(self, username: str) -> str:
+        """Return the database key for a username."""
+        return f"{self.namespace}|{username}" if self.namespace else username
 
     def get_cached_user_data(self, username: str) -> Optional[Dict[str, Any]]:
         """
@@ -96,7 +104,7 @@ class CacheManager:
             cursor.execute(
                 'SELECT user_data, stats_data, cached_at FROM users '
                 'WHERE username = ?',
-                (username,)
+                (self._key(username),)
             )
             row = cursor.fetchone()
             conn.close()
@@ -132,7 +140,7 @@ class CacheManager:
             cursor.execute(
                 'SELECT user_data, stats_data, cached_at FROM users '
                 'WHERE username = ?',
-                (username,)
+                (self._key(username),)
             )
             row = cursor.fetchone()
             conn.close()
@@ -211,7 +219,7 @@ class CacheManager:
                 (username, user_data, stats_data, cached_at)
                 VALUES (?, ?, ?, ?)
             ''', (
-                username,
+                self._key(username),
                 json.dumps(user_data),
                 json.dumps(stats),
                 datetime.now().isoformat()
@@ -242,7 +250,8 @@ class CacheManager:
         try:
             conn = sqlite3.connect(self.DB_FILE)
             cursor = conn.cursor()
-            cursor.execute('DELETE FROM users WHERE username = ?', (username,))
+            cursor.execute('DELETE FROM users WHERE username = ?',
+                           (self._key(username),))
             conn.commit()
             conn.close()
         except sqlite3.Error:

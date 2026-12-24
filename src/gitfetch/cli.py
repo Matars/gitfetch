@@ -25,14 +25,13 @@ def _background_refresh_cache_subprocess(username: str) -> None:
     try:
         # Re-create components
         config_manager = ConfigManager()
-        cache_expiry = config_manager.get_cache_expiry_minutes()
-        cache_manager = CacheManager(cache_expiry_minutes=cache_expiry)
-
         provider_config = config_manager.get_provider_config()
         if not provider_config:
             exit(1)
         if not provider_config.url:
             exit(1)
+
+        cache_manager = _create_cache_manager(config_manager, provider_config)
 
         fetcher = _create_fetcher(
             provider_config.name, provider_config.url, provider_config.token or None
@@ -44,6 +43,36 @@ def _background_refresh_cache_subprocess(username: str) -> None:
     except Exception:
         # Silent fail - this is background refresh
         pass
+
+
+def _create_cache_manager(config_manager: ConfigManager,
+                          provider_config: ProviderConfig) -> CacheManager:
+    """Create the cache for the configured provider."""
+    return CacheManager(
+        cache_expiry_minutes=config_manager.get_cache_expiry_minutes(),
+        namespace=f"{provider_config.name}:{provider_config.url}",
+    )
+
+
+def _spawn_background_refresh(username: str) -> None:
+    """Refresh the cache in a process that outlives this one."""
+    env = os.environ.copy()
+    if getattr(sys, 'frozen', False):
+        # The standalone binary is gitfetch itself, not a Python interpreter
+        command = [sys.executable]
+        # Unpack separately, as our own files are deleted when we exit
+        env['PYINSTALLER_RESET_ENVIRONMENT'] = '1'
+    else:
+        command = [sys.executable, "-m", "gitfetch.cli"]
+
+    subprocess.Popen(
+        [*command, "--background-refresh", username],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        stdin=subprocess.DEVNULL,
+        start_new_session=True,  # detach from parent
+        env=env,
+    )
 
 
 def _debug_enabled() -> bool:
@@ -221,7 +250,6 @@ def main() -> int:
 
         # Check for --local flag (must come before config init)
         if args.local:
-            import os
             if not os.path.exists('.git'):
                 print("Error: --local requires .git folder", file=sys.stderr)
                 return 1
@@ -233,7 +261,7 @@ def main() -> int:
             formatter = DisplayFormatter(
                 config_manager,
                 custom_box=args.custom_box,
-                show_date=not args.no_date,
+                show_date=False if args.no_date else None,
                 graph_only=args.graph_only,
                 show_achievements=not args.no_achievements,
                 show_languages=not args.no_languages,
@@ -296,9 +324,7 @@ def main() -> int:
                               + "Get it at: https://github.com/Matars/gitfetch/releases/latest\n"
                               + "Or update using your package manager:\n"
                               + "\t\tbrew update && brew upgrade gitfetch\n"
-                              + "\t\tpip install --upgrade gitfetch\n"
-                              + "\t\tpacman -Syu gitfetch-python\n"
-                              + "\t\tsudo apt update && sudo apt install --only-upgrade gitfetch\033[0m")
+                              + "\t\tyay -Syu gitfetch-python\033[0m")
                     else:
                         print("You are using the latest version.")
                 else:
@@ -319,9 +345,6 @@ def main() -> int:
             print("\n✅ Configuration saved! You can now use gitfetch.\n")
 
         # Initialize components
-        cache_expiry = config_manager.get_cache_expiry_minutes()
-        cache_manager = CacheManager(cache_expiry_minutes=cache_expiry)
-
         provider_config = config_manager.get_provider_config()
         if not provider_config:
             print("Provider not set. Run: gitfetch --change-provider")
@@ -330,6 +353,8 @@ def main() -> int:
             print("Provider URL not set. Run: gitfetch --change-provider")
             return 1
 
+        cache_manager = _create_cache_manager(config_manager, provider_config)
+
         fetcher = _create_fetcher(
             provider_config.name, provider_config.url, provider_config.token or None
         )
@@ -337,8 +362,8 @@ def main() -> int:
         # Handle custom box character
         custom_box = args.custom_box
 
-        # Handle show date setting
-        show_date = not args.no_date
+        # --no-date overrides the config
+        show_date = False if args.no_date else None
 
         formatter = DisplayFormatter(
             config_manager,
@@ -487,17 +512,8 @@ def main() -> int:
                     formatter.display(username, stale_user_data,
                                       stale_stats, spaced=spaced)
 
-                    # Spawn a completely independent background process
-                    # Spawn background refresh process
                     try:
-                        subprocess.Popen(
-                            [sys.executable, "-m", "gitfetch.cli",
-                                "--background-refresh", username],
-                            stdout=subprocess.DEVNULL,
-                            stderr=subprocess.DEVNULL,
-                            stdin=subprocess.DEVNULL,
-                            start_new_session=True,  # detach from parent
-                        )
+                        _spawn_background_refresh(username)
                     except Exception:
                         # If subprocess fails, silently continue
                         pass

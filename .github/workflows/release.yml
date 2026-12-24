@@ -50,6 +50,7 @@ jobs:
             --hidden-import readchar \
             --hidden-import webcolors \
             --hidden-import requests \
+            --copy-metadata gitfetch \
             --copy-metadata readchar \
             --copy-metadata webcolors \
             --copy-metadata requests \

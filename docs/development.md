@@ -29,7 +29,7 @@ To build locally:
 ```bash
 pip install pyinstaller
 pip install -e .
-pyinstaller --onefile --name gitfetch --paths src run.py
+pyinstaller --onefile --name gitfetch --copy-metadata gitfetch --paths src run.py
 ```
 
 ## Development Workflow
@@ -52,6 +52,7 @@ gitfetch/
 │   ├── fetcher.py        # API data fetching
 │   ├── display.py        # Terminal display logic
 │   ├── providers.py      # Provider definitions
+│   ├── stats.py          # Streak, total and language calculations
 │   └── text_patterns.py  # ASCII art patterns
 ├── tests/                # Unit tests
 ├── docs/                 # Documentation site

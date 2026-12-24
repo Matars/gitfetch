@@ -26,6 +26,16 @@ class ConfigManager:
         """Ensure configuration directory exists."""
         self.CONFIG_DIR.mkdir(parents=True, exist_ok=True)
 
+    def _restrict_permissions(self) -> None:
+        """Make the config private, since it can contain access tokens."""
+        if os.name != 'posix':
+            return
+        try:
+            if self.CONFIG_FILE.stat().st_mode & 0o077:
+                self.CONFIG_FILE.chmod(0o600)
+        except OSError:
+            pass  # e.g. a read-only config managed by Nix
+
     def _load_config(self) -> None:
         """Load configuration from file."""
         default_colors = {
@@ -51,6 +61,7 @@ class ConfigManager:
             '4': '#216e39'   # darkest
         }
         if self.CONFIG_FILE.exists():
+            self._restrict_permissions()
             self.config.read(self.CONFIG_FILE)
             # Migrate old cache_expiry_hours to cache_expiry_minutes
             if self.config.has_option('DEFAULT', 'cache_expiry_hours'):
@@ -237,6 +248,16 @@ class ConfigManager:
             self.config['DEFAULT'] = {}
         self.config['DEFAULT']['provider_url'] = url
 
+    def get_show_date(self) -> bool:
+        """
+        Check whether month labels are shown above the graph.
+
+        Returns:
+            False if show_date is turned off in the config, True otherwise
+        """
+        value = self.config.get('DEFAULT', 'show_date', fallback='true')
+        return value.strip().lower() not in {'false', 'no', 'off', '0'}
+
     def get_custom_box(self) -> Optional[str]:
         """
         Get the custom box character from config.
@@ -344,12 +365,14 @@ class ConfigManager:
 
     def save(self) -> None:
         """Save configuration to file."""
-        import os
         self._ensure_config_dir()
         # Remove the file if it exists to ensure clean write
         if self.CONFIG_FILE.exists():
             os.remove(self.CONFIG_FILE)
-        with open(self.CONFIG_FILE, 'w') as f:
+        # Create it readable by the user only, since it can contain tokens
+        fd = os.open(self.CONFIG_FILE,
+                     os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with open(fd, 'w', encoding='utf-8') as f:
             f.write("# gitfetch configuration file\n")
             f.write("# See docs/providers.md for provider configuration\n")
             f.write("# See docs/colors.md for color customization\n\n")

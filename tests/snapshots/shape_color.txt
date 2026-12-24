@@ -15,6 +15,7 @@
       • A much longer title tha… (octocat/hello-w…)   [38;2;118;215;161mCreated (open): [0m 0            
       • 修复一个非常长的中文标… (octocat/hello-w…)      • None                      [38;2;118;215;161mACHIEVEMENTS[0m
     [38;2;118;215;161mMentions:        [0m 1                               [38;2;118;215;161mMentions:       [0m 0            [38;2;68;71;90m────────────[0m
-      • Ping (octocat/hello-w…)                         • None                      [93m⭐[0m Best Streak    13 days
-                                                                                    [93m🏆[0m Contributions  100+
+      • Ping (octocat/hello-w…)                         • None                      [91m🔥[0m Current Streak  1 day
+                                                                                    [93m⭐[0m Best Streak     13 days
+                                                                                    [93m🏆[0m Contributions   100+
 
