@@ -42,6 +42,9 @@ Drag the images from the `screenshots` folder into the pull request. Use
 Maintainers can add `--publish 84` to upload the images for pull request 84 and
 get the Markdown for its description.
 
+For changes to live mode, `python scripts/live_video.py` records a GIF of it
+while the window is resized. This also needs ffmpeg.
+
 ## Building Binaries
 
 Standalone executables are built automatically on release via GitHub Actions.
@@ -82,7 +85,7 @@ gitfetch/
 │   ├── stats.py          # Streak, total and language calculations
 │   └── text_patterns.py  # ASCII art patterns
 ├── tests/                # Unit tests
-├── scripts/              # Before and after screenshots
+├── scripts/              # Screenshots and recordings
 ├── docs/                 # Documentation site
 ├── run.py                # PyInstaller entry point
 ├── pyproject.toml        # Project configuration

@@ -60,6 +60,15 @@ COLORS = {
     "brightmagenta": "#d2a8ff",
 }
 
+STYLE = f"""
+        body {{ margin: 0; background: #010409 }}
+        .screen {{ position: relative; margin: 0 8px;
+                   border: 8px solid #0d1117; background: #0d1117;
+                   border-radius: 8px }}
+        i {{ position: absolute; white-space: pre; font-style: normal;
+             font: {FONT_SIZE}px/{CELL_HEIGHT}px Menlo, "DejaVu Sans Mono",
+             monospace }}"""
+
 # Fills the cache through the version's own code, as its format may differ
 FILL_CACHE = """
 import json, sys
@@ -120,21 +129,37 @@ def sample_data() -> list:
     }]
 
 
+def create_home(source: Path, home: Path) -> None:
+    """Create a home folder where the made-up profile is cached."""
+    config = home / ".config" / "gitfetch" / "gitfetch.conf"
+    config.parent.mkdir(parents=True)
+    config.write_text(CONFIG)
+    subprocess.run(
+        [sys.executable, "-c", FILL_CACHE],
+        input=json.dumps(sample_data()), text=True, check=True,
+        env=environment(source, home))
+
+
+def environment(source: Path, home: Path) -> dict:
+    env = {**os.environ, "HOME": str(home), "PYTHONPATH": str(source / "src"),
+           "TERM": "xterm-256color"}
+    # These would override the size of the terminal
+    env.pop("COLUMNS", None)
+    env.pop("LINES", None)
+    return env
+
+
 def run_in_terminal(source: Path, home: Path, size: tuple,
                     options: list) -> pyte.Screen:
     """Run gitfetch in a terminal and return what is on the screen."""
     columns, lines = size
-    env = {**os.environ, "HOME": str(home), "PYTHONPATH": str(source / "src"),
-           "TERM": "xterm-256color"}
-    env.pop("COLUMNS", None)
-    env.pop("LINES", None)
-
     terminal, inner = pty.openpty()
     fcntl.ioctl(inner, termios.TIOCSWINSZ,
                 struct.pack("HHHH", lines, columns, 0, 0))
     process = subprocess.Popen(
         [sys.executable, "-m", "gitfetch.cli", *options],
-        stdin=inner, stdout=inner, stderr=inner, env=env, cwd=source)
+        stdin=inner, stdout=inner, stderr=inner,
+        env=environment(source, home), cwd=source)
     os.close(inner)
 
     screen = pyte.Screen(columns, lines)
@@ -187,23 +212,33 @@ def page(before: pyte.Screen, after: pyte.Screen) -> tuple:
         f'<section><h1>{title} · {columns}×{before.lines}</h1>'
         f'{screen_to_html(screen, lines)}</section>'
         for title, screen in (("Before", before), ("After", after)))
-    style = f"""
-        body {{ margin: 0; background: #010409; display: flex;
+    style = f"""{STYLE}
+        body {{ display: flex;
                 flex-direction: {'row' if side_by_side else 'column'} }}
         section {{ width: {width}px; height: {height}px; flex: none }}
         h1 {{ font: 600 15px/24px sans-serif; color: #f0f6fc;
-              margin: 12px 16px 4px }}
-        .screen {{ position: relative; margin: 0 8px; padding: 0;
-                   border: 8px solid #0d1117; background: #0d1117;
-                   border-radius: 8px }}
-        i {{ position: absolute; white-space: pre; font-style: normal;
-             font: {FONT_SIZE}px/{CELL_HEIGHT}px Menlo, "DejaVu Sans Mono",
-             monospace }}"""
+              margin: 12px 16px 4px }}"""
     document = (f'<!doctype html><meta charset="utf-8"><style>{style}</style>'
                 f'<body>{parts}')
     if side_by_side:
         return document, width * 2, height
     return document, width, height * 2
+
+
+def save_image(browser: str, document: str, size: tuple, image: Path,
+               scale: float = 1) -> None:
+    """Save a picture of an HTML document."""
+    with tempfile.TemporaryDirectory() as folder:
+        source = Path(folder) / "page.html"
+        source.write_text(document, encoding="utf-8")
+        subprocess.run(
+            [browser, "--headless", "--disable-gpu", "--hide-scrollbars",
+             f"--user-data-dir={folder}/profile",
+             "--window-size={},{}".format(*size),
+             f"--force-device-scale-factor={scale}",
+             f"--screenshot={image}", source.as_uri()],
+            check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+            timeout=60)
 
 
 def find_browser() -> str:
@@ -220,7 +255,7 @@ def git(*arguments: str, **options) -> str:
                           **options).stdout.strip()
 
 
-def publish(images: list, number: int) -> str:
+def publish(images: list, number: int, title: str) -> str:
     """
     Push the images to their own branch, away from the code.
 
@@ -250,7 +285,7 @@ def publish(images: list, number: int) -> str:
     # The commit in the address keeps older pull requests from changing
     address = "https://raw.githubusercontent.com/{}/{}/{}/pr-{}/{}"
     return "\n\n".join(
-        f"![Before and after at {image.stem}]("
+        f"![{title} {image.stem}]("
         f"{address.format(*repository, commit, number, image.name)})"
         for image in images)
 
@@ -286,15 +321,7 @@ def main() -> None:
 
         sources = {"before": base, "after": ROOT}
         for name, source in sources.items():
-            home = temporary / name
-            config = home / ".config" / "gitfetch" / "gitfetch.conf"
-            config.parent.mkdir(parents=True)
-            config.write_text(CONFIG)
-            subprocess.run(
-                [sys.executable, "-c", FILL_CACHE],
-                input=json.dumps(sample_data()), text=True,
-                env={**os.environ, "HOME": str(home),
-                     "PYTHONPATH": str(source / "src")}, check=True)
+            create_home(source, temporary / name)
 
         def take(size: tuple) -> Path:
             screens = [run_in_terminal(source, temporary / name, size,
@@ -302,24 +329,15 @@ def main() -> None:
                        for name, source in sources.items()]
             document, width, height = page(*screens)
             name = "{}x{}".format(*size)
-            source_page = temporary / f"{name}.html"
-            source_page.write_text(document, encoding="utf-8")
             image = args.output.resolve() / f"{name}.png"
-            subprocess.run(
-                [browser, "--headless", "--disable-gpu", "--hide-scrollbars",
-                 f"--user-data-dir={temporary / ('profile-' + name)}",
-                 f"--window-size={width},{height}",
-                 "--force-device-scale-factor=1.5",
-                 f"--screenshot={image}", source_page.as_uri()],
-                check=True, stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL, timeout=60)
+            save_image(browser, document, (width, height), image, scale=1.5)
             return image
 
         with ThreadPoolExecutor() as executor:
             images = list(executor.map(take, sizes))
 
     if args.publish:
-        print(publish(images, args.publish))
+        print(publish(images, args.publish, "Before and after at"))
     else:
         print(*images, sep="\n")
 
