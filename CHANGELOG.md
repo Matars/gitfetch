@@ -7,6 +7,7 @@
 - Standalone binaries refresh their cache in the background and report their version
 - The config file, which can contain access tokens, is now readable only by you
 - The update notice no longer suggests `pip install gitfetch`, which installs an unrelated project
+- The Homebrew install command works on Homebrew 6 and later
 - The current streak no longer drops to 0 before your first contribution of the day
 - GitLab no longer shows an "Unknown" language, and Gitea languages are shown as percentages
 - GitLab and Gitea statistics include all repositories instead of only the first page

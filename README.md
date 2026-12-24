@@ -43,8 +43,7 @@ chmod +x gitfetch-*
 ### macOS (Homebrew)
 
 ```bash
-brew tap matars/gitfetch
-brew install gitfetch
+brew install matars/gitfetch/gitfetch
 ```
 
 ### Arch Linux (AUR)

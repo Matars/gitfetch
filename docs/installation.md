@@ -29,8 +29,7 @@ No Python, no package manager required.
 ## macOS (Homebrew)
 
 ```bash
-brew tap matars/gitfetch
-brew install gitfetch
+brew install matars/gitfetch/gitfetch
 ```
 
 ## Arch Linux (AUR)
